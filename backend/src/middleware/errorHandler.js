@@ -1,6 +1,13 @@
 export default function errorHandler(error, _request, response, next) {
   if (response.headersSent) return next(error);
 
+  if (error.name === 'AuthConfigurationError') {
+    return response.status(503).json({
+      success: false,
+      error: { message: 'Authentication is temporarily unavailable.' },
+    });
+  }
+
   if (error.type === 'entity.parse.failed') {
     return response.status(400).json({
       success: false,

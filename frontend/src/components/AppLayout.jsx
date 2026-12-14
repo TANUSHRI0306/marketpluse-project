@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Activity, Building2, LayoutDashboard, Megaphone, Users, UserRoundSearch } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import apiClient from '../api/client.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { resourceConfigs } from '../config/resources.js';
 
 const navigation = [
@@ -14,6 +15,7 @@ const navigation = [
 
 export default function AppLayout() {
   const location = useLocation();
+  const { user, signOut } = useAuth();
   const [databaseStatus, setDatabaseStatus] = useState('checking');
 
   const checkHealth = useCallback(async () => {
@@ -42,6 +44,7 @@ export default function AppLayout() {
       : databaseStatus === 'offline'
         ? 'API offline'
         : 'Database unavailable';
+  const initials = user?.name?.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'MP';
 
   return (
     <div className="app-shell">
@@ -65,14 +68,14 @@ export default function AppLayout() {
             <span className="connection-dot" />
             <div><strong>{statusText}</strong><small>{databaseStatus === 'connected' ? 'Live data is available' : 'Check backend and Atlas setup'}</small></div>
           </div>
-          <div className="profile-row"><span className="profile-avatar">MP</span><span><strong>MarketPulse</strong><small>Local workspace</small></span><span className="profile-menu">···</span></div>
+          <div className="profile-row"><span className="profile-avatar">{initials}</span><span className="profile-details"><strong>{user?.name}</strong><small>{user?.email}</small></span></div>
         </div>
       </aside>
 
       <div className="content-shell">
         <header className="topbar">
           <div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{currentTitle}</strong></div>
-          <div className="topbar-actions"><span className="today-label">Sales &amp; marketing intelligence</span><span className="topbar-avatar">MP</span></div>
+          <div className="topbar-actions"><span className="today-label">Sales &amp; marketing intelligence</span><span className="topbar-avatar">{initials}</span><button className="button button-quiet topbar-signout" onClick={signOut}>Sign out</button></div>
         </header>
         <main className="main-content"><Outlet /></main>
         <footer className="app-footer"><span>MarketPulse workspace</span><span>Sales and marketing intelligence</span></footer>

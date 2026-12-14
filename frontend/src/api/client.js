@@ -8,4 +8,15 @@ const apiClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+let accessToken = null;
+
+export function setAccessToken(token) {
+  accessToken = token;
+}
+
+apiClient.interceptors.request.use((config) => {
+  if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
+  return config;
+});
+
 export default apiClient;

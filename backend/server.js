@@ -12,6 +12,8 @@ import companyRoutes from './src/routes/companies.js';
 import contactRoutes from './src/routes/contacts.js';
 import leadRoutes from './src/routes/leads.js';
 import errorHandler from './src/middleware/errorHandler.js';
+import authenticate from './src/middleware/authenticate.js';
+import authRoutes from './src/routes/auth.js';
 
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 
@@ -21,10 +23,11 @@ const port = Number(process.env.PORT) || 5000;
 app.use(cors());
 app.use(express.json());
 
-app.use('/api/companies', companyRoutes);
-app.use('/api/contacts', contactRoutes);
-app.use('/api/leads', leadRoutes);
-app.use('/api/campaigns', campaignRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/companies', authenticate, companyRoutes);
+app.use('/api/contacts', authenticate, contactRoutes);
+app.use('/api/leads', authenticate, leadRoutes);
+app.use('/api/campaigns', authenticate, campaignRoutes);
 
 app.get('/api/health', (_request, response) => {
   const database = getDatabaseStatus();

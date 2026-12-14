@@ -29,9 +29,9 @@ The local `backend/.env` file is ignored by Git. It contains a placeholder until
 2. In [Database Access](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/), create a database user with a strong, unique password and only the permissions this project needs. This is a database user, not your Atlas website login.
 3. In [Network Access](https://www.mongodb.com/docs/atlas/security/ip-access-list/), add your current development IP address. Do not allow access from `0.0.0.0/0` just to make a connection work.
 4. In the cluster's [Connect flow](https://www.mongodb.com/docs/atlas/driver-connection/), choose the driver connection option and copy the URI Atlas provides. Use the correct cluster and database name. If the password contains reserved URI characters, percent-encode them as required by MongoDB's connection string format.
-5. Open `backend/.env` locally in VS Code and replace only the `MONGODB_URI` placeholder with the new rotated URI. Do not put the URI in frontend files, README, source code, or chat. Keep the `PORT` line.
+5. Open `backend/.env` locally in VS Code and replace only the `MONGODB_URI` placeholder with the new rotated URI. Do not put the URI in frontend files, README, source code, or chat. Keep the other settings in the file.
 
-`backend/.env.example` contains safe placeholders only. Copy it to `backend/.env` if the local file is missing, then replace the URI placeholder locally. Never commit `backend/.env`.
+`backend/.env.example` contains safe placeholders only. Copy it to `backend/.env` if the local file is missing, then replace the URI placeholder and `JWT_SECRET` locally. `JWT_SECRET` must be a random value at least 32 bytes long; do not use the example placeholder. Set `JWT_EXPIRES_IN` to a duration such as `1h`. Never commit `backend/.env`.
 
 ## Start the app
 
@@ -128,4 +128,17 @@ Example JSON request bodies (examples only; no records are created by setup):
 
 Successful responses use `{ "success": true, "data": ... }`. Errors use `{ "success": false, "error": { "message": ... } }`. Invalid input returns `400`, missing records `404`, duplicate keys or company deletion conflicts `409`, unavailable MongoDB `503`, and unexpected errors `500`. Company deletion is blocked while contacts or leads reference it. Related company/contact summaries are populated in contact and lead responses.
 
-Authentication is not implemented yet. Do not expose this API publicly with real data until access controls are added.
+## Authentication
+
+The API provides:
+
+- `POST /api/auth/register` with `{ "name": "Your Name", "email": "you@example.com", "password": "at-least-12-characters" }`
+- `POST /api/auth/login` with `{ "email": "you@example.com", "password": "your-password" }`
+
+Email addresses are trimmed and stored in lowercase. Passwords must be at least 12 characters and no more than 72 UTF-8 bytes; the API hashes them with bcrypt before saving. Successful registration returns HTTP 201; login returns HTTP 200. Both responses contain a safe user summary and a short-lived JWT, never a password or password hash. Invalid input returns HTTP 400, duplicate email returns HTTP 409, incorrect login returns a generic HTTP 401, unavailable database/auth configuration returns HTTP 503, and repeated attempts may return HTTP 429.
+
+Send the returned token on Companies, Contacts, Leads, and Campaigns requests using `Authorization: Bearer <token>`. The health endpoint and the register/login endpoints remain public. The frontend login and registration pages keep the token in memory only; signing out or refreshing the page clears it, so the user must sign in again. The backend default token lifetime is one hour.
+
+Keep `JWT_SECRET` only in `backend/.env`. The sample secret in `backend/.env.example` is intentionally invalid and must be replaced locally. Use HTTPS in deployed environments. The login and registration rate limits currently use an in-process store; multi-instance deployments should use a shared rate-limit store.
+
+Authentication currently provides one shared access level; role-based permissions, password reset, email verification, refresh tokens, and server-side token revocation are not implemented. Do not expose the API publicly with real data until the deployment has an appropriate operational and access-control plan.
