@@ -1,43 +1,129 @@
 # MarketPulse
 
-MarketPulse is a beginner-friendly JavaScript and MERN project starter for a B2B sales and marketing intelligence platform. It currently contains only the development foundation; product features can be added from the project requirements.
+MarketPulse is a beginner-friendly JavaScript project starter for a B2B sales and marketing intelligence platform. It has a React/Vite frontend and an Express API. The backend uses Mongoose to connect to MongoDB Atlas.
 
 ## Requirements
 
-- Node.js (LTS) and npm
+- Node.js LTS and npm
 - Git
 - Visual Studio Code (recommended)
-- MongoDB is optional for this starter. The health endpoint does not connect to a database.
+- A MongoDB Atlas cluster and database user for database-backed development
 
-## Setup on Windows
+## Install dependencies
 
-1. Open this folder in VS Code.
-2. In the VS Code terminal, install project dependencies from the project root:
+From the project root, run these commands in the VS Code PowerShell terminal:
 
-   ```powershell
-   npm.cmd install
-   npm.cmd install --prefix frontend
-   npm.cmd install --prefix backend
-   ```
+```powershell
+npm.cmd install
+npm.cmd install --prefix frontend
+npm.cmd install --prefix backend
+```
 
-3. Copy `backend/.env.example` to `backend/.env` if you want to customize local settings. The defaults are placeholders for local development; no real credentials are included.
-4. Start both development servers from the project root:
+## Configure MongoDB Atlas
 
-   ```powershell
-   npm.cmd run dev
-   ```
+The local `backend/.env` file is ignored by Git. It contains a placeholder until you replace it with a newly rotated Atlas connection URI. The connection URI that was previously shared should be considered compromised and must not be reused.
 
-The frontend is at <http://localhost:5173> and the API health check is at <http://localhost:5000/api/health>.
+1. In MongoDB Atlas, create or select your cluster.
+2. In [Database Access](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/), create a database user with a strong, unique password and only the permissions this project needs. This is a database user, not your Atlas website login.
+3. In [Network Access](https://www.mongodb.com/docs/atlas/security/ip-access-list/), add your current development IP address. Do not allow access from `0.0.0.0/0` just to make a connection work.
+4. In the cluster's [Connect flow](https://www.mongodb.com/docs/atlas/driver-connection/), choose the driver connection option and copy the URI Atlas provides. Use the correct cluster and database name. If the password contains reserved URI characters, percent-encode them as required by MongoDB's connection string format.
+5. Open `backend/.env` locally in VS Code and replace only the `MONGODB_URI` placeholder with the new rotated URI. Do not put the URI in frontend files, README, source code, or chat. Keep the `PORT` line.
+
+`backend/.env.example` contains safe placeholders only. Copy it to `backend/.env` if the local file is missing, then replace the URI placeholder locally. Never commit `backend/.env`.
+
+## Start the app
+
+From the project root:
+
+```powershell
+npm.cmd run dev
+```
+
+The frontend is at <http://localhost:5173>. The API is at <http://localhost:5000>.
+
+The frontend uses Axios services in `frontend/src/api/` to call the Express endpoints. The dashboard totals and charts and the Companies, Contacts, Leads, and Campaigns pages use API responses; the UI does not substitute sample records when requests fail. During development, the frontend defaults to `http://localhost:5000/api`.
+
+To use a different backend URL, create `frontend/.env.local` with the API base URL (including `/api`):
+
+```text
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+Restart the Vite development server after changing this value. Only the public API base URL belongs in a `VITE_` variable. Never put MongoDB credentials or other secrets in frontend environment files; Vite variables are included in browser code.
+
+The dashboard totals come from the API pagination totals. Dashboard charts summarize records returned on the latest page (up to 100); they are not full-database analytics. If the backend is offline or MongoDB is disconnected, the interface shows loading or error states instead of placeholder metrics. Creating, editing, and deleting records requires a working API and MongoDB connection.
+
+The backend loads `backend/.env` and attempts one MongoDB connection at startup. With a missing or placeholder URI, it skips the connection and stays available so its health endpoint can report the problem. If Atlas cannot be reached, the API also stays available in a degraded state; database-dependent routes should not be used until the connection succeeds.
+
+Check backend and database status at <http://localhost:5000/api/health>. HTTP 200 means the API and database are connected. HTTP 503 means the API is running but MongoDB is not connected. The response never includes the connection URI or credentials.
 
 ## Useful commands
 
-- `npm.cmd run dev` — start frontend and backend together
-- `npm.cmd run build` — build the frontend for production
+- `npm.cmd run dev` — start the frontend and backend together
+- `npm.cmd run build` — build the frontend
 - `npm.cmd run start:backend` — start only the backend
+- `npm.cmd run dev --prefix backend` — start the backend directly
 
-## Folders
+MongoDB connection errors are logged as safe guidance without printing the URI. For authentication failures, check the Atlas database user and URI encoding. For connection failures, check the cluster state and Atlas Network Access IP list.
 
-- `frontend/` — React, Vite, and browser application code
-- `backend/` — Express API and server configuration
+## Initial data models
 
-MongoDB connection setup is intentionally left for a later step. The sample API does not connect to MongoDB, and no database availability is implied.
+The Mongoose schemas are in `backend/src/models/`: `Company`, `Contact`, `Lead`, and `Campaign`. They define field validation, timestamps, and the initial query indexes. Importing these model files does not open a MongoDB connection. No records are created automatically.
+
+## REST API
+
+All endpoints use the `/api` prefix. The four resources support these operations:
+
+| Resource | List and create | Retrieve, update, and delete |
+| --- | --- | --- |
+| Companies | `/api/companies` | `/api/companies/:id` |
+| Contacts | `/api/contacts` | `/api/contacts/:id` |
+| Leads | `/api/leads` | `/api/leads/:id` |
+| Campaigns | `/api/campaigns` | `/api/campaigns/:id` |
+
+Use `GET` on the collection URL to list records and `POST` to create one. Use `GET`, `PUT`, or `DELETE` on the URL ending in `/:id` to retrieve, update, or delete one record. `PUT` accepts one or more supported fields and validates the changed fields.
+
+List endpoints accept `page` (default `1`) and `limit` (default `20`, maximum `100`). Responses include `data` and pagination metadata. Supported filters are company `industry` and `status`; contact `company`; lead `contact`, `company`, `status`, and `source`; campaign `status` and `type`.
+
+Example JSON request bodies (examples only; no records are created by setup):
+
+```json
+{
+  "name": "Example Company",
+  "domain": "example.com",
+  "industry": "Technology",
+  "status": "prospect"
+}
+```
+
+```json
+{
+  "firstName": "Alex",
+  "lastName": "Morgan",
+  "email": "alex@example.com",
+  "company": "REPLACE_WITH_COMPANY_OBJECT_ID"
+}
+```
+
+```json
+{
+  "contact": "REPLACE_WITH_CONTACT_OBJECT_ID",
+  "company": "REPLACE_WITH_COMPANY_OBJECT_ID",
+  "source": "website",
+  "status": "new",
+  "score": 25
+}
+```
+
+```json
+{
+  "name": "Example Campaign",
+  "type": "email",
+  "status": "draft",
+  "budget": 500
+}
+```
+
+Successful responses use `{ "success": true, "data": ... }`. Errors use `{ "success": false, "error": { "message": ... } }`. Invalid input returns `400`, missing records `404`, duplicate keys or company deletion conflicts `409`, unavailable MongoDB `503`, and unexpected errors `500`. Company deletion is blocked while contacts or leads reference it. Related company/contact summaries are populated in contact and lead responses.
+
+Authentication is not implemented yet. Do not expose this API publicly with real data until access controls are added.

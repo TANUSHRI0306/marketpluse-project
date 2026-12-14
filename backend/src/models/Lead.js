@@ -1,0 +1,35 @@
+import mongoose from 'mongoose';
+
+const leadSchema = new mongoose.Schema(
+  {
+    contact: { type: mongoose.Schema.Types.ObjectId, ref: 'Contact', index: true },
+    company: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
+    source: {
+      type: String,
+      enum: [
+        'website',
+        'referral',
+        'social_media',
+        'email_campaign',
+        'event',
+        'advertisement',
+        'partner',
+        'outbound',
+        'other',
+      ],
+    },
+    status: {
+      type: String,
+      enum: ['new', 'contacted', 'qualified', 'converted', 'lost'],
+      default: 'new',
+      index: true,
+    },
+    score: { type: Number, min: 0, max: 100 },
+    notes: { type: String, trim: true },
+  },
+  { timestamps: true },
+);
+
+const Lead = mongoose.models.Lead || mongoose.model('Lead', leadSchema);
+
+export default Lead;

@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Activity, Building2, LayoutDashboard, Megaphone, Users, UserRoundSearch } from 'lucide-react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import apiClient from '../api/client.js';
+import { resourceConfigs } from '../config/resources.js';
+
+const navigation = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/companies', label: 'Companies', icon: Building2 },
+  { to: '/contacts', label: 'Contacts', icon: Users },
+  { to: '/leads', label: 'Leads', icon: UserRoundSearch },
+  { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
+];
+
+export default function AppLayout() {
+  const location = useLocation();
+  const [databaseStatus, setDatabaseStatus] = useState('checking');
+
+  const checkHealth = useCallback(async () => {
+    try {
+      const response = await apiClient.get('/health', { validateStatus: () => true });
+      setDatabaseStatus(response.data?.database?.status || (response.status === 200 ? 'connected' : 'unavailable'));
+    } catch {
+      setDatabaseStatus('offline');
+    }
+  }, []);
+
+  useEffect(() => {
+    checkHealth();
+    const timer = window.setInterval(checkHealth, 30000);
+    return () => window.clearInterval(timer);
+  }, [checkHealth]);
+
+  const currentPath = location.pathname.split('/')[1];
+  const currentTitle = currentPath && resourceConfigs[currentPath]
+    ? resourceConfigs[currentPath].label
+    : 'Overview';
+  const statusText = databaseStatus === 'connected'
+    ? 'Database connected'
+    : databaseStatus === 'checking'
+      ? 'Checking connection'
+      : databaseStatus === 'offline'
+        ? 'API offline'
+        : 'Database unavailable';
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <NavLink to="/" className="brand-lockup">
+          <span className="brand-mark"><Activity size={21} strokeWidth={2.6} /></span>
+          <span><strong>MarketPulse</strong><small>REVENUE WORKSPACE</small></span>
+        </NavLink>
+
+        <div className="nav-caption">WORKSPACE</div>
+        <nav className="main-nav" aria-label="Main navigation">
+          {navigation.map(({ to, label, icon: Icon, end }) => (
+            <NavLink to={to} end={end} key={to} className={({ isActive }) => `nav-link${isActive ? ' nav-link-active' : ''}`}>
+              <Icon size={18} strokeWidth={1.9} /><span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className={`connection-card connection-${databaseStatus}`}>
+            <span className="connection-dot" />
+            <div><strong>{statusText}</strong><small>{databaseStatus === 'connected' ? 'Live data is available' : 'Check backend and Atlas setup'}</small></div>
+          </div>
+          <div className="profile-row"><span className="profile-avatar">MP</span><span><strong>MarketPulse</strong><small>Local workspace</small></span><span className="profile-menu">···</span></div>
+        </div>
+      </aside>
+
+      <div className="content-shell">
+        <header className="topbar">
+          <div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{currentTitle}</strong></div>
+          <div className="topbar-actions"><span className="today-label">Sales &amp; marketing intelligence</span><span className="topbar-avatar">MP</span></div>
+        </header>
+        <main className="main-content"><Outlet /></main>
+        <footer className="app-footer"><span>MarketPulse workspace</span><span>Sales and marketing intelligence</span></footer>
+      </div>
+    </div>
+  );
+}

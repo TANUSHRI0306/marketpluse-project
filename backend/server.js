@@ -1,6 +1,19 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import cors from 'cors';
 import express from 'express';
+import { fileURLToPath } from 'node:url';
+import {
+  connectToDatabase,
+  disconnectFromDatabase,
+  getDatabaseStatus,
+} from './src/config/database.js';
+import campaignRoutes from './src/routes/campaigns.js';
+import companyRoutes from './src/routes/companies.js';
+import contactRoutes from './src/routes/contacts.js';
+import leadRoutes from './src/routes/leads.js';
+import errorHandler from './src/middleware/errorHandler.js';
+
+dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 
 const app = express();
 const port = Number(process.env.PORT) || 5000;
@@ -8,10 +21,63 @@ const port = Number(process.env.PORT) || 5000;
 app.use(cors());
 app.use(express.json());
 
+app.use('/api/companies', companyRoutes);
+app.use('/api/contacts', contactRoutes);
+app.use('/api/leads', leadRoutes);
+app.use('/api/campaigns', campaignRoutes);
+
 app.get('/api/health', (_request, response) => {
-  response.json({ status: 'ok', service: 'MarketPulse API' });
+  const database = getDatabaseStatus();
+  const isHealthy = database === 'connected';
+
+  response.status(isHealthy ? 200 : 503).json({
+    status: isHealthy ? 'ok' : 'degraded',
+    service: 'MarketPulse API',
+    database: { status: database },
+  });
 });
 
-app.listen(port, () => {
-  console.log(`MarketPulse API is listening on http://localhost:${port}`);
+app.use('/api', (_request, response) => {
+  response.status(404).json({ success: false, error: { message: 'API route not found.' } });
+});
+
+app.use(errorHandler);
+
+async function startServer() {
+  try {
+    await connectToDatabase();
+    console.info('MongoDB connected.');
+  } catch (error) {
+    console.warn(error.message);
+  }
+
+  const server = app.listen(port, () => {
+    console.info(`MarketPulse API is listening on http://localhost:${port}`);
+  });
+
+  let isShuttingDown = false;
+  const shutdown = (signal) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.info(`${signal} received. Shutting down MarketPulse API.`);
+
+    server.close(() => {
+      disconnectFromDatabase()
+        .then(() => {
+          process.exitCode = 0;
+        })
+        .catch(() => {
+          console.error('MongoDB shutdown did not complete cleanly.');
+          process.exitCode = 1;
+        });
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+startServer().catch(() => {
+  console.error('MarketPulse API could not start.');
+  process.exitCode = 1;
 });
