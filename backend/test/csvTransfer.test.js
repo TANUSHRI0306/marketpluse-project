@@ -313,7 +313,7 @@ test('all four exports stream their entity schema without internal fields', asyn
 });
 
 test('data-transfer routes are mounted behind the existing authentication middleware', async () => {
-  const serverSource = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+  const serverSource = await readFile(new URL('../app.js', import.meta.url), 'utf8');
   const routeSource = await readFile(new URL('../src/routes/dataTransfer.js', import.meta.url), 'utf8');
   assert.match(serverSource, /app\.use\(['"]\/api\/data-transfer['"],\s*authenticate,\s*dataTransferRoutes\)/);
   assert.match(routeSource, /router\.get\('\/:entity\/export'/);

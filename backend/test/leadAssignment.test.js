@@ -62,8 +62,8 @@ test('Lead assignment is optional and legacy lead records remain valid', async (
 
 test('assignment route is authenticated and restricted to administrators', async () => {
   const routes = await readFile(new URL('../src/routes/leads.js', import.meta.url), 'utf8');
-  const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
-  assert.match(server, /app\.use\(['"]\/api\/leads['"],\s*authenticate,\s*leadRoutes\)/);
+  const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(app, /app\.use\(['"]\/api\/leads['"],\s*authenticate,\s*leadRoutes\)/);
   assert.match(routes, /router\.patch\(['"]\/:id\/assignment['"],\s*authorizeRoles\('admin'\),\s*assignLead\)/);
   const response = responseRecorder();
   authorizeRoles('admin')({ auth: { role: 'user' } }, response, () => assert.fail('regular user was authorized'));

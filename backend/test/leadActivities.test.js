@@ -242,7 +242,7 @@ test('follow-up filters handle upcoming, overdue, completion, dates, and invalid
 });
 
 test('activity and follow-up endpoints are mounted behind authentication', async () => {
-  const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+  const server = await readFile(new URL('../app.js', import.meta.url), 'utf8');
   const leads = await readFile(new URL('../src/routes/leads.js', import.meta.url), 'utf8');
   assert.match(server, /app\.use\(['"]\/api\/leads['"],\s*authenticate,\s*leadRoutes\)/);
   assert.match(server, /app\.use\(['"]\/api\/follow-ups['"],\s*authenticate,\s*followUpRoutes\)/);

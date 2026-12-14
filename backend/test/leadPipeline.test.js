@@ -30,8 +30,8 @@ test('Lead keeps its existing status enum and rejects unknown statuses', async (
 });
 
 test('lead list and update routes remain mounted behind authentication', async () => {
-  const serverSource = await readFile(new URL('../server.js', import.meta.url), 'utf8');
-  assert.match(serverSource, /app\.use\(['"]\/api\/leads['"],\s*authenticate,\s*leadRoutes\)/);
+  const appSource = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(appSource, /app\.use\(['"]\/api\/leads['"],\s*authenticate,\s*leadRoutes\)/);
 });
 
 test('lead list filters validate source and bounded score ranges', () => {

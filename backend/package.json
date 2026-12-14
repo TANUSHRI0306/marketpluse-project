@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node scripts/run-unit-tests.js",
+    "test:unit": "node scripts/run-unit-tests.js",
+    "test:integration": "node --test test/integration/marketpulse.integration.test.js",
+    "test:all": "npm run test:unit && npm run test:integration"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
@@ -16,5 +19,8 @@
     "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.13.4"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.0.0"
   }
 }
