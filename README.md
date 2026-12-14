@@ -61,6 +61,8 @@ Check backend and database status at <http://localhost:5000/api/health>. HTTP 20
 
 ## Useful commands
 
+Production builds require a valid HTTPS `VITE_API_BASE_URL` ending in `/api`; set it in the build environment even if `frontend/.env.local` contains an HTTP development URL. The build fails fast if this production setting is missing or invalid.
+
 - `npm.cmd run dev` — start the frontend and backend together
 - `npm.cmd run build` — build the frontend
 - `npm.cmd run start:backend` — start only the backend
@@ -155,9 +157,12 @@ The backend uses Node's built-in test runner for unit tests and `mongodb-memory-
 npm.cmd test --prefix backend
 npm.cmd run test:integration --prefix backend
 npm.cmd run test:all --prefix backend
+npm.cmd test --prefix frontend
 ```
 
 `test` and `test:unit` run the isolated unit tests; `test:integration` starts the real Express app on an ephemeral localhost port and starts a temporary MongoDB process with a unique database name beginning `marketpulse_it_`. It creates and indexes that database, exercises HTTP routes with disposable records, drops only that generated test database, disconnects Mongoose, and stops the temporary server. The harness refuses an existing Mongoose connection and asserts that the MongoDB host and database name are local and test-only. It never reads `MONGODB_URI`, calls the application's Atlas connector, or drops the development database. `test:all` runs both suites.
+
+Frontend configuration tests use Node's built-in test runner and verify that production builds reject a missing, non-HTTPS, or malformed API URL while development retains its localhost default.
 
 The first integration run downloads the MongoDB server binary required by `mongodb-memory-server`; allow enough disk space and network access to the official MongoDB download host. Set `MONGOMS_DOWNLOAD_DIR` before running tests to choose a local binary cache. No Atlas URI or database account is required. If the binary cannot be downloaded or executed on the machine, unit tests can still run, but the integration suite fails and must not be counted as passed. The integration suite validates real MongoDB interactions locally; it does not replace a separate Atlas connectivity/deployment check. No lint or TypeScript check is configured in this JavaScript project.
 
