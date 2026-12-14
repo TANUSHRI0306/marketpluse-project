@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Building2, LayoutDashboard, Megaphone, Users, UserRoundSearch } from 'lucide-react';
+import { Activity, Building2, LayoutDashboard, Megaphone, Settings, Users, UserRoundSearch } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import apiClient from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -11,6 +11,7 @@ const navigation = [
   { to: '/contacts', label: 'Contacts', icon: Users },
   { to: '/leads', label: 'Leads', icon: UserRoundSearch },
   { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
+  { to: '/settings', label: 'Account settings', icon: Settings },
 ];
 
 export default function AppLayout() {
@@ -34,7 +35,9 @@ export default function AppLayout() {
   }, [checkHealth]);
 
   const currentPath = location.pathname.split('/')[1];
-  const currentTitle = currentPath && resourceConfigs[currentPath]
+  const currentTitle = currentPath === 'settings'
+    ? 'Account settings'
+    : currentPath && resourceConfigs[currentPath]
     ? resourceConfigs[currentPath].label
     : 'Overview';
   const statusText = databaseStatus === 'connected'

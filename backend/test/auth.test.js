@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import mongoose from 'mongoose';
 import { createAccessToken, verifyAccessToken } from '../src/config/auth.js';
+import { createAccountHandlers } from '../src/controllers/accountController.js';
 import { login, register } from '../src/controllers/authController.js';
 import { createPasswordResetHandlers, hashResetToken, PASSWORD_RESET_TTL_MS } from '../src/controllers/passwordResetController.js';
 import { createAuthenticate } from '../src/middleware/authenticate.js';
@@ -328,4 +329,124 @@ test('email-disabled development mode does not look up users or create reset tok
   await handlers.forgotPassword({ body: { email: user.email } }, response);
   assert.equal(response.statusCode, 200);
   assert.equal(lookups, 0);
+});
+
+function accountTestHarness(user, options = {}) {
+  const UserModel = {
+    findById() {
+      return {
+        select: async () => user,
+        then(resolve, reject) { return Promise.resolve(user).then(resolve, reject); },
+      };
+    },
+    async findOneAndUpdate(filter, update) {
+      if (!user || String(user._id) !== String(filter._id) || (user.authVersion || 0) !== filter.authVersion) return null;
+      if (update.$set.password) user.password = update.$set.password;
+      user.authVersion = (user.authVersion || 0) + update.$inc.authVersion;
+      return user;
+    },
+  };
+  return createAccountHandlers({
+    UserModel,
+    isDatabaseConnected: () => true,
+    ...options,
+  });
+}
+
+test('GET /me returns only safe profile fields', async () => {
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    name: 'Profile User',
+    email: 'profile@example.com',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    password: 'private-hash',
+    resetPasswordTokenHash: 'private-reset-hash',
+    authVersion: 4,
+  };
+  const handlers = accountTestHarness(user);
+  const response = responseRecorder();
+  await handlers.getMe({ auth: { userId: String(user._id) } }, response);
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(Object.keys(response.body.data.user).sort(), ['createdAt', 'email', 'id', 'name', 'updatedAt']);
+  assert.equal(JSON.stringify(response.body).includes('private-hash'), false);
+  assert.equal(JSON.stringify(response.body).includes('authVersion'), false);
+});
+
+test('profile update trims and saves name while rejecting other fields and invalid names', async () => {
+  let saveCount = 0;
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    name: 'Before',
+    email: 'profile@example.com',
+    async save() { saveCount += 1; },
+  };
+  const handlers = accountTestHarness(user);
+  const response = responseRecorder();
+  await handlers.updateMe({ auth: { userId: String(user._id) }, body: { name: '  Updated Name  ' } }, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(user.name, 'Updated Name');
+  assert.equal(saveCount, 1);
+
+  const invalid = responseRecorder();
+  await handlers.updateMe({ auth: { userId: String(user._id) }, body: { name: '   ' } }, invalid);
+  assert.equal(invalid.statusCode, 400);
+
+  const unsupported = responseRecorder();
+  await handlers.updateMe({ auth: { userId: String(user._id) }, body: { name: 'Changed', email: 'new@example.com' } }, unsupported);
+  assert.equal(unsupported.statusCode, 400);
+  assert.equal(user.email, 'profile@example.com');
+});
+
+test('password change validates current password and enforces existing password rules', async () => {
+  const oldPassword = randomBytes(24).toString('base64url');
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    email: 'change@example.com',
+    name: 'Change User',
+    authVersion: 0,
+    password: await hashPassword(oldPassword),
+  };
+  const handlers = accountTestHarness(user);
+  const wrongPassword = responseRecorder();
+  await handlers.changePassword({ auth: { userId: String(user._id) }, body: { currentPassword: 'incorrect-password', newPassword: 'new-password-123' } }, wrongPassword);
+  assert.equal(wrongPassword.statusCode, 400);
+
+  const shortPassword = responseRecorder();
+  await handlers.changePassword({ auth: { userId: String(user._id) }, body: { currentPassword: oldPassword, newPassword: 'short' } }, shortPassword);
+  assert.equal(shortPassword.statusCode, 400);
+  assert.equal(user.authVersion, 0);
+});
+
+test('password change hashes the new password, increments auth version, and returns a replacement JWT', async () => {
+  const oldPassword = randomBytes(24).toString('base64url');
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    email: 'change@example.com',
+    name: 'Change User',
+    authVersion: 7,
+    password: await hashPassword(oldPassword),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const originalSecret = process.env.JWT_SECRET;
+  const originalExpiry = process.env.JWT_EXPIRES_IN;
+  process.env.JWT_SECRET = randomBytes(48).toString('base64url');
+  process.env.JWT_EXPIRES_IN = '1h';
+  try {
+    const handlers = accountTestHarness(user);
+    const response = responseRecorder();
+    const nextPassword = 'updated-password-123';
+    await handlers.changePassword({ auth: { userId: String(user._id) }, body: { currentPassword: oldPassword, newPassword: nextPassword } }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(user.authVersion, 8);
+    assert.equal(await comparePassword(nextPassword, user.password), true);
+    assert.equal(verifyAccessToken(response.body.data.token).ver, 8);
+    assert.equal(response.body.data.user.password, undefined);
+  } finally {
+    if (originalSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originalSecret;
+    if (originalExpiry === undefined) delete process.env.JWT_EXPIRES_IN;
+    else process.env.JWT_EXPIRES_IN = originalExpiry;
+  }
 });

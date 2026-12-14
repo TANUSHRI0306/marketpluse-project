@@ -19,3 +19,4 @@ export const registerRateLimit = createAuthLimiter(5);
 export const loginRateLimit = createAuthLimiter(10);
 export const forgotPasswordRateLimit = createAuthLimiter(5);
 export const resetPasswordRateLimit = createAuthLimiter(10);
+export const passwordChangeRateLimit = createAuthLimiter(5);

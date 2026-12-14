@@ -136,10 +136,13 @@ The API provides:
 - `POST /api/auth/login` with `{ "email": "you@example.com", "password": "your-password" }`
 - `POST /api/auth/forgot-password` with `{ "email": "you@example.com" }`
 - `POST /api/auth/reset-password` with `{ "token": "token-from-email-link", "password": "a-new-password-with-12-characters" }`
+- `GET /api/auth/me` to retrieve the authenticated user's safe profile
+- `PATCH /api/auth/me` with `{ "name": "Updated Name" }` to update the profile name
+- `POST /api/auth/change-password` with `{ "currentPassword": "current-password", "newPassword": "a-new-password-with-12-characters" }`
 
 Email addresses are trimmed and stored in lowercase. Passwords must be at least 12 characters and no more than 72 UTF-8 bytes; the API hashes them with bcrypt before saving. Successful registration returns HTTP 201; login returns HTTP 200. Both responses contain a safe user summary and a short-lived JWT, never a password or password hash. Invalid input returns HTTP 400, duplicate email returns HTTP 409, incorrect login returns a generic HTTP 401, unavailable database/auth configuration returns HTTP 503, and repeated attempts may return HTTP 429.
 
-Send the returned token on Companies, Contacts, Leads, and Campaigns requests using `Authorization: Bearer <token>`. The health endpoint and authentication endpoints remain public. The frontend login and registration pages keep the token in memory only; signing out or refreshing the page clears it, so the user must sign in again. The backend default token lifetime is one hour.
+Send the returned token on Companies, Contacts, Leads, Campaigns, and authenticated account requests using `Authorization: Bearer <token>`. Registration, login, forgot-password, and reset-password are public. `/api/auth/me` and `/api/auth/change-password` require a valid token. The frontend keeps the token in memory only; signing out or refreshing the page clears it, so the user must sign in again. The backend default token lifetime is one hour.
 
 ### Password reset email setup
 
@@ -151,4 +154,6 @@ With `EMAIL_PROVIDER=disabled` or incomplete email settings, the forgot-password
 
 Keep `JWT_SECRET` only in `backend/.env`. The sample secret in `backend/.env.example` is intentionally invalid and must be replaced locally. Use HTTPS in deployed environments. The login and registration rate limits currently use an in-process store; multi-instance deployments should use a shared rate-limit store.
 
-Authentication currently provides one shared access level; role-based permissions, password reset, email verification, refresh tokens, and server-side token revocation are not implemented. Do not expose the API publicly with real data until the deployment has an appropriate operational and access-control plan.
+The Account settings page lets a signed-in user update their display name and change their password. Email is read-only. Password changes require the current password, apply the same 12-character minimum and 72-byte maximum, increment the account's authentication version, and return a replacement JWT for the current session. Other tokens issued before the change are rejected by protected APIs. Profile endpoints return only the account ID, name, email, and timestamps.
+
+Authentication currently provides one shared access level. Role-based permissions, email verification, refresh tokens, and general session management or manual token revocation are not implemented. Password reset and password change invalidate previously issued access tokens. Do not expose the API publicly with real data until the deployment has an appropriate operational and access-control plan.

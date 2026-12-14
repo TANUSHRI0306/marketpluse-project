@@ -9,6 +9,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import EntityPage from './pages/EntityPage.jsx';
+import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
 import './style.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -27,6 +28,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="contacts" element={<EntityPage />} />
               <Route path="leads" element={<EntityPage />} />
               <Route path="campaigns" element={<EntityPage />} />
+              <Route path="settings" element={<AccountSettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>
