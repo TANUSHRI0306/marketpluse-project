@@ -15,6 +15,13 @@ export default function errorHandler(error, _request, response, next) {
     });
   }
 
+  if (error.type === 'entity.too.large') {
+    return response.status(413).json({
+      success: false,
+      error: { message: 'Request exceeds the allowed upload size.' },
+    });
+  }
+
   if (error.name === 'ValidationError') {
     return response.status(400).json({
       success: false,

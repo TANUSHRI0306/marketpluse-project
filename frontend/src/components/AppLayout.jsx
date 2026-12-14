@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, AlarmClock, Building2, Columns3, LayoutDashboard, Megaphone, Settings, ShieldCheck, Users, UserRoundSearch } from 'lucide-react';
+import { Activity, AlarmClock, Building2, Columns3, FileSpreadsheet, LayoutDashboard, Megaphone, Settings, ShieldCheck, Users, UserRoundSearch } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import apiClient from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -14,6 +14,7 @@ const navigation = [
   { to: '/leads', label: 'Leads', icon: UserRoundSearch },
   { to: '/pipeline', label: 'Lead pipeline', icon: Columns3 },
   { to: '/follow-ups', label: 'Follow-ups', icon: AlarmClock },
+  { to: '/data-transfer', label: 'CSV import / export', icon: FileSpreadsheet },
   { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
   { to: '/settings', label: 'Account settings', icon: Settings },
   { to: '/admin/users', label: 'User management', icon: ShieldCheck, adminOnly: true },
@@ -47,6 +48,8 @@ export default function AppLayout() {
       ? 'Lead pipeline'
       : currentPath === 'follow-ups'
         ? 'Follow-ups'
+      : currentPath === 'data-transfer'
+        ? 'CSV import / export'
       : currentPath === 'notifications'
         ? 'Notifications'
         : currentPath === 'admin'
