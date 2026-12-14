@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import EntityPage from './pages/EntityPage.jsx';
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
 import AdminUsersPage from './pages/AdminUsersPage.jsx';
+import AdminActivityPage from './pages/AdminActivityPage.jsx';
 import RequireAdmin from './components/RequireAdmin.jsx';
 import './style.css';
 
@@ -32,6 +33,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="campaigns" element={<EntityPage />} />
               <Route path="settings" element={<AccountSettingsPage />} />
               <Route path="admin/users" element={<RequireAdmin><AdminUsersPage /></RequireAdmin>} />
+              <Route path="admin/activity" element={<RequireAdmin><AdminActivityPage /></RequireAdmin>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { hashPassword } from '../utils/passwords.js';
 import { isPasswordResetEmailConfigured, sendPasswordResetEmail } from '../services/passwordResetEmail.js';
+import { auditOrRespond } from '../services/auditLog.js';
 
 export const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
 const RESET_RESPONSE = {
@@ -36,6 +37,7 @@ export function createPasswordResetHandlers({
   now = () => Date.now(),
   createToken = () => randomBytes(32).toString('base64url'),
   hashPasswordValue = hashPassword,
+  audit = auditOrRespond,
 } = {}) {
   async function forgotPassword(request, response) {
     const emailInput = request.body?.email;
@@ -104,6 +106,14 @@ export function createPasswordResetHandlers({
     );
 
     if (!updatedUser) return badRequest(response, 'This password reset link is invalid or has expired. Request a new link.');
+    const auditFailure = await audit(response, {
+      actorId: updatedUser._id,
+      action: 'account.password_reset',
+      entityType: 'User',
+      targetEntityId: updatedUser._id,
+      metadata: { method: 'password' },
+    });
+    if (auditFailure) return auditFailure;
     return response.status(200).json({ success: true, message: 'Your password has been reset. Please sign in with your new password.' });
   }
 

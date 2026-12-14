@@ -162,4 +162,10 @@ New accounts always receive the `user` role. Registration, profile updates, and 
 
 There is no default or hardcoded admin account. To provision the first one, first register the trusted account normally. In MongoDB Atlas Data Explorer, open the MarketPulse database's `users` collection and edit that existing user's document: set `role` to `admin` and increment `authVersion` by one (if absent, set it to `1`). Save the document, then sign in again so the account receives a current session. Do not set a password or create an account through Data Explorer. Keep administrator access limited to trusted accounts.
 
+### Activity audit log
+
+Successful logins, profile updates, password resets/changes, role changes, and Company, Contact, Lead, and Campaign create/update/delete actions create an `AuditLog` entry. Audit metadata contains only allowlisted field names and role/method labels; request bodies, field values, passwords, tokens, and secrets are never copied into logs. Admins can review entries at `GET /api/admin/audit-logs?page=1&limit=20`, with optional `action` and `entityType` filters. The Activity log page is visible only to admins, and the API independently enforces the same authorization.
+
+Audit writes are awaited. A login does not return a JWT if its audit entry cannot be stored. For profile, password, role, or CRM changes, the database change may already have completed when audit storage fails; the API returns HTTP 503 instead of reporting success. Refresh or sign in again and check the current state before retrying. These operations are not rolled back automatically, so monitor audit-storage availability when operating the application.
+
 Email verification, refresh tokens, and general session management or manual token revocation are not implemented. Password reset, password change, and role changes invalidate previously issued access tokens. Do not expose the API publicly with real data until the deployment has an appropriate operational and access-control plan.

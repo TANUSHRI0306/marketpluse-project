@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { createAccessToken, getJwtConfig } from '../config/auth.js';
 import User from '../models/User.js';
 import { comparePassword, hashPassword } from '../utils/passwords.js';
+import { auditOrRespond } from '../services/auditLog.js';
 
 const dummyPasswordHash = hashPassword(randomBytes(32).toString('hex'));
 
@@ -88,6 +89,15 @@ export async function login(request, response) {
       error: { message: 'Email or password is incorrect.' },
     });
   }
+
+  const auditFailure = await auditOrRespond(response, {
+    actorId: user._id,
+    action: 'auth.login',
+    entityType: 'User',
+    targetEntityId: user._id,
+    metadata: { method: 'password' },
+  });
+  if (auditFailure) return auditFailure;
 
   const token = createAccessToken(user._id, jwtConfig, user.authVersion || 0);
   return response.json({ success: true, data: { user: publicUser(user), token } });

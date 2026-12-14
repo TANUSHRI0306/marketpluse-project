@@ -1,0 +1,60 @@
+import AuditLog from '../models/AuditLog.js';
+
+const SAFE_CHANGED_FIELDS = new Set([
+  'name', 'website', 'domain', 'industry', 'companySize', 'location', 'description', 'status',
+  'firstName', 'lastName', 'email', 'jobTitle', 'phone', 'company', 'contact', 'source',
+  'score', 'notes', 'type', 'startDate', 'endDate', 'budget',
+]);
+
+export class AuditLogWriteError extends Error {
+  constructor() {
+    super('Activity could not be recorded.');
+    this.name = 'AuditLogWriteError';
+  }
+}
+
+function safeMetadata(metadata = {}) {
+  const result = {};
+  if (Array.isArray(metadata.changedFields)) {
+    result.changedFields = [...new Set(metadata.changedFields.filter(
+      (field) => typeof field === 'string' && SAFE_CHANGED_FIELDS.has(field),
+    ))];
+  }
+  if (['user', 'admin'].includes(metadata.previousRole)) result.previousRole = metadata.previousRole;
+  if (['user', 'admin'].includes(metadata.newRole)) result.newRole = metadata.newRole;
+  if (metadata.method === 'password') result.method = metadata.method;
+  return result;
+}
+
+export function createAuditLogger({ AuditLogModel = AuditLog } = {}) {
+  return async function recordAuditEvent({ actorId, action, entityType, targetEntityId = null, metadata = {} }) {
+    try {
+      await new AuditLogModel({
+        actor: actorId,
+        action,
+        entityType,
+        targetEntityId,
+        timestamp: new Date(),
+        metadata: safeMetadata(metadata),
+      }).save();
+    } catch {
+      throw new AuditLogWriteError();
+    }
+  };
+}
+
+export const recordAuditEvent = createAuditLogger();
+
+export async function auditOrRespond(response, event, logger = recordAuditEvent) {
+  try {
+    await logger(event);
+    return null;
+  } catch {
+    return response.status(503).json({
+      success: false,
+      error: {
+        message: 'Activity could not be recorded. The operation may have completed; refresh or sign in again before retrying.',
+      },
+    });
+  }
+}

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { createAccessToken, getJwtConfig } from '../config/auth.js';
 import User from '../models/User.js';
 import { comparePassword, hashPassword } from '../utils/passwords.js';
+import { auditOrRespond } from '../services/auditLog.js';
 
 function databaseUnavailable(response) {
   return response.status(503).json({
@@ -38,6 +39,7 @@ export function createAccountHandlers({
   hashPasswordValue = hashPassword,
   getJwtConfigValue = getJwtConfig,
   createAccessTokenValue = createAccessToken,
+  audit = auditOrRespond,
 } = {}) {
   async function getMe(request, response) {
     if (!isDatabaseConnected()) return databaseUnavailable(response);
@@ -62,6 +64,14 @@ export function createAccountHandlers({
     if (!user) return response.status(404).json({ success: false, error: { message: 'Account not found.' } });
     user.name = body.name.trim();
     await user.save();
+    const auditFailure = await audit(response, {
+      actorId: user._id,
+      action: 'account.profile_updated',
+      entityType: 'User',
+      targetEntityId: user._id,
+      metadata: { changedFields: ['name'] },
+    });
+    if (auditFailure) return auditFailure;
     return response.json({ success: true, data: { user: safeProfile(user) } });
   }
 
@@ -99,6 +109,15 @@ export function createAccountHandlers({
     if (!updatedUser) {
       return response.status(401).json({ success: false, error: { message: 'Your session changed. Sign in again and retry.' } });
     }
+
+    const auditFailure = await audit(response, {
+      actorId: updatedUser._id,
+      action: 'account.password_changed',
+      entityType: 'User',
+      targetEntityId: updatedUser._id,
+      metadata: { method: 'password' },
+    });
+    if (auditFailure) return auditFailure;
 
     const token = createAccessTokenValue(updatedUser._id, jwtConfig, currentVersion + 1);
     return response.json({

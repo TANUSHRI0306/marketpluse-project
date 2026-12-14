@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { auditOrRespond } from '../services/auditLog.js';
 
 const MAX_LIMIT = 100;
 
@@ -71,8 +72,12 @@ export default function createCrudController({
   filters = {},
   populate = [],
   beforeDelete,
+  audit = auditOrRespond,
+  isDatabaseConnected = () => mongoose.connection.readyState === 1,
 }) {
-  const hasDatabase = () => mongoose.connection.readyState === 1;
+  const hasDatabase = isDatabaseConnected;
+  const entityType = Model.modelName;
+  const actionPrefix = entityType[0].toLowerCase() + entityType.slice(1);
 
   const list = async (request, response) => {
     const pagination = parsePagination(request.query);
@@ -143,6 +148,14 @@ export default function createCrudController({
 
     await record.save();
     if (populate.length) await record.populate(populate);
+    const auditFailure = await audit(response, {
+      actorId: request.auth.userId,
+      action: `${actionPrefix}.created`,
+      entityType,
+      targetEntityId: record._id,
+      metadata: { changedFields: Object.keys(record.toObject()) },
+    });
+    if (auditFailure) return auditFailure;
     return response.status(201).json({ success: true, data: record });
   };
 
@@ -169,6 +182,14 @@ export default function createCrudController({
     if (!record) {
       return response.status(404).json({ success: false, error: { message: 'Record not found.' } });
     }
+    const auditFailure = await audit(response, {
+      actorId: request.auth.userId,
+      action: `${actionPrefix}.updated`,
+      entityType,
+      targetEntityId: record._id,
+      metadata: { changedFields: Object.keys(updates) },
+    });
+    if (auditFailure) return auditFailure;
     return response.json({ success: true, data: record });
   };
 
@@ -189,6 +210,14 @@ export default function createCrudController({
     if (!record) {
       return response.status(404).json({ success: false, error: { message: 'Record not found.' } });
     }
+    const auditFailure = await audit(response, {
+      actorId: request.auth.userId,
+      action: `${actionPrefix}.deleted`,
+      entityType,
+      targetEntityId: record._id,
+      metadata: {},
+    });
+    if (auditFailure) return auditFailure;
     return response.json({ success: true, data: record });
   };
 

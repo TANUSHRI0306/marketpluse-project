@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import { auditOrRespond } from '../services/auditLog.js';
 
 const MAX_LIMIT = 100;
 const VALID_ROLES = ['user', 'admin'];
@@ -26,6 +27,7 @@ function parsePositiveInteger(value, fallback, field) {
 export function createAdminUserHandlers({
   UserModel = User,
   isDatabaseConnected = () => mongoose.connection.readyState === 1,
+  audit = auditOrRespond,
 } = {}) {
   async function listUsers(request, response) {
     const page = parsePositiveInteger(request.query.page, 1, 'page');
@@ -76,12 +78,13 @@ export function createAdminUserHandlers({
 
     const target = await UserModel.findById(id).select('+authVersion');
     if (!target) return response.status(404).json({ success: false, error: { message: 'User not found.' } });
-    if (String(target._id) === String(request.auth.userId) && target.role !== body.role) {
+    const previousRole = target.role || 'user';
+    if (String(target._id) === String(request.auth.userId) && previousRole !== body.role) {
       return response.status(409).json({ success: false, error: { message: 'You cannot change your own role.' } });
     }
-    if (target.role === body.role) return response.json({ success: true, data: { user: safeUser(target) } });
+    if (previousRole === body.role) return response.json({ success: true, data: { user: safeUser(target) } });
 
-    if (target.role === 'admin' && body.role === 'user') {
+    if (previousRole === 'admin' && body.role === 'user') {
       const adminCount = await UserModel.countDocuments({ role: 'admin' });
       if (adminCount <= 1) {
         return response.status(409).json({ success: false, error: { message: 'The last administrator cannot be removed.' } });
@@ -89,13 +92,21 @@ export function createAdminUserHandlers({
     }
 
     const updatedUser = await UserModel.findOneAndUpdate(
-      { _id: target._id, role: target.role, authVersion: target.authVersion || 0 },
+      { _id: target._id, role: previousRole, authVersion: target.authVersion || 0 },
       { $set: { role: body.role }, $inc: { authVersion: 1 } },
       { new: true, runValidators: true },
     );
     if (!updatedUser) {
       return response.status(409).json({ success: false, error: { message: 'This user changed while the update was being processed. Refresh and try again.' } });
     }
+    const auditFailure = await audit(response, {
+      actorId: request.auth.userId,
+      action: 'admin.user_role_changed',
+      entityType: 'User',
+      targetEntityId: updatedUser._id,
+      metadata: { previousRole, newRole: updatedUser.role },
+    });
+    if (auditFailure) return auditFailure;
     return response.json({ success: true, data: { user: safeUser(updatedUser) } });
   }
 

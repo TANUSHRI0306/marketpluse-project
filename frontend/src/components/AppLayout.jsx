@@ -13,6 +13,7 @@ const navigation = [
   { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
   { to: '/settings', label: 'Account settings', icon: Settings },
   { to: '/admin/users', label: 'User management', icon: ShieldCheck, adminOnly: true },
+  { to: '/admin/activity', label: 'Activity log', icon: Activity, adminOnly: true },
 ];
 
 export default function AppLayout() {
@@ -39,7 +40,7 @@ export default function AppLayout() {
   const currentTitle = currentPath === 'settings'
     ? 'Account settings'
     : currentPath === 'admin'
-      ? 'User management'
+      ? location.pathname.includes('/activity') ? 'Activity log' : 'User management'
     : currentPath && resourceConfigs[currentPath]
     ? resourceConfigs[currentPath].label
     : 'Overview';

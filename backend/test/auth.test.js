@@ -245,6 +245,7 @@ function resetTestHarness({ user = null, emailConfigured = true, deliverySucceed
     emailConfigured: () => emailConfigured,
     deliverEmail: async (email, token) => { savedEmail = { email, token }; return deliverySucceeds; },
     isDatabaseConnected: () => true,
+    audit: async () => null,
     now: () => now,
   });
   return { ...handlers, getDelivered: () => savedEmail, fixedNow };
@@ -377,6 +378,7 @@ function accountTestHarness(user, options = {}) {
   return createAccountHandlers({
     UserModel,
     isDatabaseConnected: () => true,
+    audit: async () => null,
     ...options,
   });
 }
@@ -403,18 +405,21 @@ test('GET /me returns only safe profile fields', async () => {
 
 test('profile update trims and saves name while rejecting other fields and invalid names', async () => {
   let saveCount = 0;
+  const auditEvents = [];
   const user = {
     _id: new mongoose.Types.ObjectId(),
     name: 'Before',
     email: 'profile@example.com',
     async save() { saveCount += 1; },
   };
-  const handlers = accountTestHarness(user);
+  const handlers = accountTestHarness(user, { audit: async (_response, event) => { auditEvents.push(event); return null; } });
   const response = responseRecorder();
   await handlers.updateMe({ auth: { userId: String(user._id) }, body: { name: '  Updated Name  ' } }, response);
   assert.equal(response.statusCode, 200);
   assert.equal(user.name, 'Updated Name');
   assert.equal(saveCount, 1);
+  assert.equal(auditEvents[0].action, 'account.profile_updated');
+  assert.deepEqual(auditEvents[0].metadata.changedFields, ['name']);
 
   const invalid = responseRecorder();
   await handlers.updateMe({ auth: { userId: String(user._id) }, body: { name: '   ' } }, invalid);
@@ -486,7 +491,7 @@ test('password change hashes the new password, increments auth version, and retu
   }
 });
 
-function adminTestHarness(users, { adminCountOverride } = {}) {
+function adminTestHarness(users, { adminCountOverride, audit = async () => null } = {}) {
   const UserModel = {
     find() {
       let skip = 0;
@@ -518,7 +523,7 @@ function adminTestHarness(users, { adminCountOverride } = {}) {
       return target;
     },
   };
-  return createAdminUserHandlers({ UserModel, isDatabaseConnected: () => true });
+  return createAdminUserHandlers({ UserModel, isDatabaseConnected: () => true, audit });
 }
 
 function adminFixture(role, email) {
@@ -552,7 +557,8 @@ test('admin user listing is paginated and returns only safe profile fields', asy
 test('admin role change validates the role, increments auth version, and invalidates old sessions', async () => {
   const admin = adminFixture('admin', 'admin@example.com');
   const user = adminFixture('user', 'member@example.com');
-  const handlers = adminTestHarness([admin, user]);
+  const auditEvents = [];
+  const handlers = adminTestHarness([admin, user], { audit: async (_response, event) => { auditEvents.push(event); return null; } });
   const originalSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
   try {
@@ -566,6 +572,8 @@ test('admin role change validates the role, increments auth version, and invalid
     assert.equal(response.statusCode, 200);
     assert.equal(response.body.data.user.role, 'admin');
     assert.equal(user.authVersion, 1);
+    assert.equal(auditEvents[0].action, 'admin.user_role_changed');
+    assert.deepEqual(auditEvents[0].metadata, { previousRole: 'user', newRole: 'admin' });
 
     const authResponse = responseRecorder();
     await createAuthenticate({

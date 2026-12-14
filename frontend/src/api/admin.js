@@ -9,6 +9,12 @@ const adminApi = {
     const response = await apiClient.patch(`/admin/users/${id}/role`, { role });
     return response.data;
   },
+  async listAuditLogs({ page = 1, limit = 20, action = '', entityType = '' } = {}) {
+    const response = await apiClient.get('/admin/audit-logs', {
+      params: { page, limit, ...(action ? { action } : {}), ...(entityType ? { entityType } : {}) },
+    });
+    return response.data;
+  },
 };
 
 export default adminApi;
