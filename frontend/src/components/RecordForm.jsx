@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { getApiError } from '../api/errors.js';
 
@@ -65,6 +65,37 @@ export default function RecordForm({ config, record, options, onClose, onSave })
   const [fieldErrors, setFieldErrors] = useState({});
   const [requestError, setRequestError] = useState('');
   const [saving, setSaving] = useState(false);
+  const dialogRef = useRef(null);
+  const closeRef = useRef(onClose);
+
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    const dialog = dialogRef.current;
+    const focusable = () => [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')];
+    focusable()[0]?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) { event.preventDefault(); dialog.focus(); return; }
+      if (event.shiftKey && (document.activeElement === items[0] || !dialog.contains(document.activeElement))) {
+        event.preventDefault(); items.at(-1).focus();
+      } else if (!event.shiftKey && document.activeElement === items.at(-1)) {
+        event.preventDefault(); items[0].focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, []);
 
   const labels = useMemo(() => Object.fromEntries(config.fields.map((field) => [field.name, field.label])), [config.fields]);
 
@@ -73,7 +104,10 @@ export default function RecordForm({ config, record, options, onClose, onSave })
     setRequestError('');
     const validationErrors = validate(values, config.fields);
     setFieldErrors(validationErrors);
-    if (Object.keys(validationErrors).length) return;
+    if (Object.keys(validationErrors).length) {
+      document.getElementById(Object.keys(validationErrors)[0])?.focus();
+      return;
+    }
 
     setSaving(true);
     try {
@@ -126,8 +160,8 @@ export default function RecordForm({ config, record, options, onClose, onSave })
   };
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}>
-      <section className="record-modal" role="dialog" aria-modal="true" aria-labelledby="record-form-title">
+    <div className="modal-backdrop" role="presentation">
+      <section ref={dialogRef} className="record-modal" role="dialog" aria-modal="true" aria-labelledby="record-form-title" tabIndex="-1">
         <div className="modal-heading">
           <div><span className="eyebrow">{isEditing ? 'UPDATE RECORD' : 'NEW RECORD'}</span><h2 id="record-form-title">{isEditing ? `Edit ${config.singular}` : `Add ${config.singular}`}</h2></div>
           <button className="icon-button" type="button" aria-label="Close form" onClick={onClose} disabled={saving}><X size={19} /></button>

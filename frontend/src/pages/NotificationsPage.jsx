@@ -80,6 +80,7 @@ export default function NotificationsPage() {
 
   const removeNotification = async (notification) => {
     if (working) return;
+    if (!window.confirm(`Delete “${notification.title}”? This action cannot be undone.`)) return;
     setWorking(notification.id);
     setError('');
     try {
