@@ -14,6 +14,7 @@ import leadRoutes from './src/routes/leads.js';
 import errorHandler from './src/middleware/errorHandler.js';
 import authenticate from './src/middleware/authenticate.js';
 import authRoutes from './src/routes/auth.js';
+import adminRoutes from './src/routes/admin.js';
 
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 
@@ -24,6 +25,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/companies', authenticate, companyRoutes);
 app.use('/api/contacts', authenticate, contactRoutes);
 app.use('/api/leads', authenticate, leadRoutes);

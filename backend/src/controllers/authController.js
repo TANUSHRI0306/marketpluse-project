@@ -21,7 +21,11 @@ function validationFailure(response, error) {
 }
 
 function publicUser(user) {
-  return { id: String(user._id), name: user.name, email: user.email, createdAt: user.createdAt };
+  return { id: String(user._id), name: user.name, email: user.email, role: user.role || 'user', createdAt: user.createdAt };
+}
+
+export function createRegistrationUser(body) {
+  return new User({ name: body.name, email: body.email, password: body.password });
 }
 
 export async function register(request, response) {
@@ -30,7 +34,7 @@ export async function register(request, response) {
     return response.status(400).json({ success: false, error: { message: 'Request body must be a JSON object.' } });
   }
 
-  const user = new User({ name: body.name, email: body.email, password: body.password });
+  const user = createRegistrationUser(body);
   try {
     await user.validate();
   } catch (error) {

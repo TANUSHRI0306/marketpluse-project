@@ -43,7 +43,7 @@ export function createAuthenticate({
     try {
       const user = await findUser(payload.sub);
       if (!user || (user.authVersion || 0) !== payload.ver) return unauthorized(response);
-      request.auth = { userId: payload.sub };
+      request.auth = { userId: payload.sub, role: user.role || 'user' };
       return next();
     } catch {
       return response.status(503).json({ success: false, error: { message: 'Database is unavailable. Please try again later.' } });

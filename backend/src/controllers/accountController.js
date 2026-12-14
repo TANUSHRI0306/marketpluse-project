@@ -15,6 +15,7 @@ function safeProfile(user) {
     id: String(user._id),
     name: user.name,
     email: user.email,
+    role: user.role || 'user',
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
@@ -69,6 +70,8 @@ export function createAccountHandlers({
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return badRequest(response, 'Request body must be a JSON object.');
     }
+    const unsupportedFields = Object.keys(body).filter((field) => !['currentPassword', 'newPassword'].includes(field));
+    if (unsupportedFields.length) return badRequest(response, 'Only currentPassword and newPassword are accepted.', unsupportedFields);
     const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
     const newPassword = body.newPassword;
     if (!currentPassword || Buffer.byteLength(currentPassword, 'utf8') > 72) {

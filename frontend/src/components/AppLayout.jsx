@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Building2, LayoutDashboard, Megaphone, Settings, Users, UserRoundSearch } from 'lucide-react';
+import { Activity, Building2, LayoutDashboard, Megaphone, Settings, ShieldCheck, Users, UserRoundSearch } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import apiClient from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -12,6 +12,7 @@ const navigation = [
   { to: '/leads', label: 'Leads', icon: UserRoundSearch },
   { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
   { to: '/settings', label: 'Account settings', icon: Settings },
+  { to: '/admin/users', label: 'User management', icon: ShieldCheck, adminOnly: true },
 ];
 
 export default function AppLayout() {
@@ -37,6 +38,8 @@ export default function AppLayout() {
   const currentPath = location.pathname.split('/')[1];
   const currentTitle = currentPath === 'settings'
     ? 'Account settings'
+    : currentPath === 'admin'
+      ? 'User management'
     : currentPath && resourceConfigs[currentPath]
     ? resourceConfigs[currentPath].label
     : 'Overview';
@@ -59,7 +62,7 @@ export default function AppLayout() {
 
         <div className="nav-caption">WORKSPACE</div>
         <nav className="main-nav" aria-label="Main navigation">
-          {navigation.map(({ to, label, icon: Icon, end }) => (
+          {navigation.filter((item) => !item.adminOnly || user?.role === 'admin').map(({ to, label, icon: Icon, end }) => (
             <NavLink to={to} end={end} key={to} className={({ isActive }) => `nav-link${isActive ? ' nav-link-active' : ''}`}>
               <Icon size={18} strokeWidth={1.9} /><span>{label}</span>
             </NavLink>

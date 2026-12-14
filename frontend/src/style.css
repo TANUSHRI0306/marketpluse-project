@@ -163,6 +163,16 @@ a { color: inherit; text-decoration: none; }
 .settings-form > .button { justify-self: start; min-height: 37px; gap: 9px; margin-top: 3px; }
 .settings-notice { margin: 0 0 15px; line-height: 1.5; }
 .settings-loading { padding: 30px; color: #858c9d; text-align: center; font-size: 11px; }
+.records-toolbar-title { display: flex; align-items: center; gap: 10px; }
+.records-toolbar-title strong, .records-toolbar-title small { display: block; }
+.records-toolbar-title strong { color: #454b60; font-size: 10px; }
+.records-toolbar-title small { margin-top: 4px; color: #979dae; font-size: 9px; }
+.records-table select { min-width: 100px; padding: 6px 8px; border: 1px solid #e3e6ee; border-radius: 6px; color: #4a5063; background: #fff; font: inherit; }
+.records-table select:disabled { color: #858b9b; background: #f8f9fb; }
+.current-user-label { margin-left: 7px; color: #989eae; font-size: 8px; }
+.access-denied { display: grid; justify-items: start; gap: 10px; padding: 28px; }
+.access-denied h1 { margin: 0; color: #30344b; font-family: Manrope, sans-serif; font-size: 21px; }
+.access-denied p { margin: 0 0 6px; color: #858c9d; font-size: 11px; }
 
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 13px; border: 1px solid; border-radius: 9px; font-size: 10px; }
 .notice-error { border-color: #f5d6dc; color: #a94356; background: #fff5f6; }

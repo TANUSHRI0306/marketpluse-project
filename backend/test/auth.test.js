@@ -4,9 +4,11 @@ import test from 'node:test';
 import mongoose from 'mongoose';
 import { createAccessToken, verifyAccessToken } from '../src/config/auth.js';
 import { createAccountHandlers } from '../src/controllers/accountController.js';
-import { login, register } from '../src/controllers/authController.js';
+import { createRegistrationUser, login, register } from '../src/controllers/authController.js';
+import { createAdminUserHandlers } from '../src/controllers/adminUserController.js';
 import { createPasswordResetHandlers, hashResetToken, PASSWORD_RESET_TTL_MS } from '../src/controllers/passwordResetController.js';
 import { createAuthenticate } from '../src/middleware/authenticate.js';
+import authorizeRoles from '../src/middleware/authorizeRoles.js';
 import User from '../src/models/User.js';
 import { comparePassword, hashPassword, hashPasswordBeforeSave } from '../src/utils/passwords.js';
 
@@ -29,6 +31,7 @@ test('User normalizes email and never serializes the password field', async () =
 
   await user.validate();
   assert.equal(user.email, 'person@example.com');
+  assert.equal(user.role, 'user');
   assert.equal(user.toJSON().password, undefined);
   assert.equal(mongoose.connection.readyState, 0);
 });
@@ -96,6 +99,16 @@ test('registration validates input before requiring a database connection', asyn
   assert.ok(response.body.error.fields.includes('email'));
 });
 
+test('public registration cannot promote an account through a supplied role field', () => {
+  const user = createRegistrationUser({
+    name: 'New Account',
+    email: 'new@example.com',
+    password: 'long-enough-password',
+    role: 'admin',
+  });
+  assert.equal(user.role, 'user');
+});
+
 test('valid registration reports unavailable database without writing a user', async () => {
   const originalSecret = process.env.JWT_SECRET;
   const originalExpiry = process.env.JWT_EXPIRES_IN;
@@ -154,7 +167,7 @@ test('authentication middleware accepts a valid current-version Bearer token', a
     await authenticate(request, response, () => { nextCalled = true; });
 
     assert.equal(nextCalled, true);
-    assert.deepEqual(request.auth, { userId });
+    assert.deepEqual(request.auth, { userId, role: 'user' });
   } finally {
     if (originalSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = originalSecret;
@@ -182,6 +195,21 @@ test('authentication middleware rejects tokens issued before a password reset', 
     if (originalSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = originalSecret;
   }
+});
+
+test('authorization middleware distinguishes unauthenticated and non-admin requests', () => {
+  const authorizeAdmin = authorizeRoles('admin');
+  const unauthenticated = responseRecorder();
+  authorizeAdmin({}, unauthenticated, () => assert.fail('must reject an unauthenticated request'));
+  assert.equal(unauthenticated.statusCode, 401);
+
+  const regularUser = responseRecorder();
+  authorizeAdmin({ auth: { userId: 'user-id', role: 'user' } }, regularUser, () => assert.fail('must reject a regular user'));
+  assert.equal(regularUser.statusCode, 403);
+
+  let nextCalled = false;
+  authorizeAdmin({ auth: { userId: 'admin-id', role: 'admin' } }, responseRecorder(), () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
 });
 
 function resetTestHarness({ user = null, emailConfigured = true, deliverySucceeds = true, now = Date.now() } = {}) {
@@ -368,7 +396,7 @@ test('GET /me returns only safe profile fields', async () => {
   const response = responseRecorder();
   await handlers.getMe({ auth: { userId: String(user._id) } }, response);
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(Object.keys(response.body.data.user).sort(), ['createdAt', 'email', 'id', 'name', 'updatedAt']);
+  assert.deepEqual(Object.keys(response.body.data.user).sort(), ['createdAt', 'email', 'id', 'name', 'role', 'updatedAt']);
   assert.equal(JSON.stringify(response.body).includes('private-hash'), false);
   assert.equal(JSON.stringify(response.body).includes('authVersion'), false);
 });
@@ -393,8 +421,9 @@ test('profile update trims and saves name while rejecting other fields and inval
   assert.equal(invalid.statusCode, 400);
 
   const unsupported = responseRecorder();
-  await handlers.updateMe({ auth: { userId: String(user._id) }, body: { name: 'Changed', email: 'new@example.com' } }, unsupported);
+  await handlers.updateMe({ auth: { userId: String(user._id) }, body: { name: 'Changed', role: 'admin' } }, unsupported);
   assert.equal(unsupported.statusCode, 400);
+  assert.equal(user.name, 'Updated Name');
   assert.equal(user.email, 'profile@example.com');
 });
 
@@ -404,6 +433,7 @@ test('password change validates current password and enforces existing password 
     _id: new mongoose.Types.ObjectId(),
     email: 'change@example.com',
     name: 'Change User',
+    role: 'user',
     authVersion: 0,
     password: await hashPassword(oldPassword),
   };
@@ -416,6 +446,11 @@ test('password change validates current password and enforces existing password 
   await handlers.changePassword({ auth: { userId: String(user._id) }, body: { currentPassword: oldPassword, newPassword: 'short' } }, shortPassword);
   assert.equal(shortPassword.statusCode, 400);
   assert.equal(user.authVersion, 0);
+
+  const roleAttempt = responseRecorder();
+  await handlers.changePassword({ auth: { userId: String(user._id) }, body: { currentPassword: oldPassword, newPassword: 'new-password-123', role: 'admin' } }, roleAttempt);
+  assert.equal(roleAttempt.statusCode, 400);
+  assert.equal(user.role, 'user');
 });
 
 test('password change hashes the new password, increments auth version, and returns a replacement JWT', async () => {
@@ -449,4 +484,116 @@ test('password change hashes the new password, increments auth version, and retu
     if (originalExpiry === undefined) delete process.env.JWT_EXPIRES_IN;
     else process.env.JWT_EXPIRES_IN = originalExpiry;
   }
+});
+
+function adminTestHarness(users, { adminCountOverride } = {}) {
+  const UserModel = {
+    find() {
+      let skip = 0;
+      let limit = 20;
+      const query = {
+        select() { return this; },
+        sort() { return this; },
+        skip(value) { skip = value; return this; },
+        limit(value) { limit = value; return this; },
+        lean() {
+          const ordered = [...users].sort((a, b) => b.createdAt - a.createdAt);
+          return Promise.resolve(ordered.slice(skip, skip + limit));
+        },
+      };
+      return query;
+    },
+    async countDocuments(filter = {}) {
+      if (filter.role === 'admin' && adminCountOverride !== undefined) return adminCountOverride;
+      return filter.role ? users.filter((user) => user.role === filter.role).length : users.length;
+    },
+    findById(id) {
+      return { select: async () => users.find((user) => String(user._id) === String(id)) || null };
+    },
+    async findOneAndUpdate(filter, update) {
+      const target = users.find((user) => String(user._id) === String(filter._id));
+      if (!target || target.role !== filter.role || (target.authVersion || 0) !== filter.authVersion) return null;
+      target.role = update.$set.role;
+      target.authVersion = (target.authVersion || 0) + update.$inc.authVersion;
+      return target;
+    },
+  };
+  return createAdminUserHandlers({ UserModel, isDatabaseConnected: () => true });
+}
+
+function adminFixture(role, email) {
+  return {
+    _id: new mongoose.Types.ObjectId(),
+    name: 'Test User',
+    email,
+    role,
+    authVersion: 0,
+    password: 'private-password-hash',
+    resetPasswordTokenHash: 'private-reset-hash',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+}
+
+test('admin user listing is paginated and returns only safe profile fields', async () => {
+  const users = [adminFixture('admin', 'admin@example.com'), adminFixture('user', 'user@example.com')];
+  const handlers = adminTestHarness(users);
+  const response = responseRecorder();
+  await handlers.listUsers({ query: { page: '1', limit: '1' } }, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.pagination.total, 2);
+  assert.equal(response.body.pagination.limit, 1);
+  assert.equal(response.body.data.length, 1);
+  assert.deepEqual(Object.keys(response.body.data[0]).sort(), ['createdAt', 'email', 'id', 'name', 'role', 'updatedAt']);
+  assert.equal(JSON.stringify(response.body).includes('private-password-hash'), false);
+  assert.equal(JSON.stringify(response.body).includes('private-reset-hash'), false);
+});
+
+test('admin role change validates the role, increments auth version, and invalidates old sessions', async () => {
+  const admin = adminFixture('admin', 'admin@example.com');
+  const user = adminFixture('user', 'member@example.com');
+  const handlers = adminTestHarness([admin, user]);
+  const originalSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = randomBytes(48).toString('base64url');
+  try {
+    const oldToken = createAccessToken(user._id);
+    const response = responseRecorder();
+    await handlers.changeUserRole({
+      params: { id: String(user._id) },
+      body: { role: 'admin' },
+      auth: { userId: String(admin._id), role: 'admin' },
+    }, response);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.user.role, 'admin');
+    assert.equal(user.authVersion, 1);
+
+    const authResponse = responseRecorder();
+    await createAuthenticate({
+      findUser: async () => user,
+      isDatabaseConnected: () => true,
+    })({ get: () => `Bearer ${oldToken}` }, authResponse, () => assert.fail('old token must be rejected'));
+    assert.equal(authResponse.statusCode, 401);
+
+    const invalidRole = responseRecorder();
+    await handlers.changeUserRole({ params: { id: String(user._id) }, body: { role: 'owner' }, auth: { userId: String(admin._id), role: 'admin' } }, invalidRole);
+    assert.equal(invalidRole.statusCode, 400);
+  } finally {
+    if (originalSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originalSecret;
+  }
+});
+
+test('admin cannot remove the last administrator or change their own role', async () => {
+  const actor = adminFixture('admin', 'actor@example.com');
+  const soleAdmin = adminFixture('admin', 'sole@example.com');
+  const handlers = adminTestHarness([actor, soleAdmin], { adminCountOverride: 1 });
+  const lastAdmin = responseRecorder();
+  await handlers.changeUserRole({ params: { id: String(soleAdmin._id) }, body: { role: 'user' }, auth: { userId: String(actor._id), role: 'admin' } }, lastAdmin);
+  assert.equal(lastAdmin.statusCode, 409);
+  assert.match(lastAdmin.body.error.message, /last administrator/);
+
+  const selfChange = responseRecorder();
+  await handlers.changeUserRole({ params: { id: String(actor._id) }, body: { role: 'user' }, auth: { userId: String(actor._id), role: 'admin' } }, selfChange);
+  assert.equal(selfChange.statusCode, 409);
+  assert.equal(actor.role, 'admin');
 });
