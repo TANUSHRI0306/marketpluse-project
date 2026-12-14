@@ -184,4 +184,12 @@ Successful logins, profile updates, password resets/changes, role changes, and C
 
 Audit writes are awaited. A login does not return a JWT if its audit entry cannot be stored. For profile, password, role, or CRM changes, the database change may already have completed when audit storage fails; the API returns HTTP 503 instead of reporting success. Refresh or sign in again and check the current state before retrying. These operations are not rolled back automatically, so monitor audit-storage availability when operating the application.
 
+### In-app notifications
+
+The bell opens the signed-in user's Notifications page. Authenticated API routes are `GET /api/notifications?page=1&limit=20`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`, and `DELETE /api/notifications/:id`. Lists are newest-first, default to 20 per page, and cap page size at 100. All reads and writes are scoped to the authenticated recipient; administrator role does not grant access to another user's notifications.
+
+Because CRM records have no owner or assignee, a lead or campaign status change creates one notification for each other registered user and excludes the actor. No user is assigned ownership by this behavior. The feed currently covers lead status transitions and campaign status transitions; edits to other campaign fields do not generate notifications. Notifications contain generic status messages and a safe Lead or Campaign reference, not raw record data. Status updates use compare-and-set behavior and notifications have a per-recipient unique event key, making retries idempotent when the status transition itself did not repeat.
+
+Notification creation is a best-effort side effect. If it fails, the successful status update is not rolled back and still returns its normal response; the server emits a generic notification-failure log without database details. There is no automatic retry queue, so a recipient may miss that notification. Notifications are automatically removed after 90 days by MongoDB TTL cleanup, including unread notifications; TTL cleanup is asynchronous and requires the database index to be available.
+
 Email verification, refresh tokens, and general session management or manual token revocation are not implemented. Password reset, password change, and role changes invalidate previously issued access tokens. Do not expose the API publicly with real data until the deployment has an appropriate operational and access-control plan.

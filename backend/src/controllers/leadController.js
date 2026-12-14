@@ -1,5 +1,6 @@
 import Lead from '../models/Lead.js';
 import createCrudController from './createCrudController.js';
+import { notifyStatusTransition } from '../services/notifications.js';
 
 const leadController = createCrudController({
   Model: Lead,
@@ -13,6 +14,7 @@ const leadController = createCrudController({
     maxScore: { kind: 'scoreRange', field: 'score', operator: '$lte' },
   },
   auditStatusTransitions: true,
+  afterStatusTransition: notifyStatusTransition,
   populate: [
     { path: 'contact', select: 'firstName lastName email jobTitle' },
     { path: 'company', select: 'name domain industry status' },

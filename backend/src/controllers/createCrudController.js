@@ -85,6 +85,7 @@ export default function createCrudController({
   populate = [],
   beforeDelete,
   auditStatusTransitions = false,
+  afterStatusTransition,
   audit = auditOrRespond,
   isDatabaseConnected = () => mongoose.connection.readyState === 1,
 }) {
@@ -188,7 +189,8 @@ export default function createCrudController({
 
     let previousStatus;
     let updateQuery;
-    if (auditStatusTransitions && Object.hasOwn(updates, 'status')) {
+    const tracksStatusTransition = auditStatusTransitions || afterStatusTransition;
+    if (tracksStatusTransition && Object.hasOwn(updates, 'status')) {
       const previousRecord = await Model.findById(request.params.id).select('status').lean();
       if (!previousRecord) {
         return response.status(404).json({ success: false, error: { message: 'Record not found.' } });
@@ -207,14 +209,25 @@ export default function createCrudController({
       .populate(populate)
       .lean();
     if (!record) {
-      if (auditStatusTransitions && Object.hasOwn(updates, 'status')) {
-        return response.status(409).json({ success: false, error: { message: 'Lead status changed while you were updating it. Refresh the pipeline and try again.' } });
+      if (tracksStatusTransition && Object.hasOwn(updates, 'status')) {
+        return response.status(409).json({ success: false, error: { message: `${entityType} status changed while you were updating it. Refresh and try again.` } });
       }
       return response.status(404).json({ success: false, error: { message: 'Record not found.' } });
     }
-    const statusTransition = auditStatusTransitions
+    const hasStatusTransition = tracksStatusTransition
       && Object.hasOwn(updates, 'status')
-      && previousStatus !== record.status
+      && previousStatus !== record.status;
+    if (hasStatusTransition && afterStatusTransition) {
+      await afterStatusTransition({
+        actorId: request.auth.userId,
+        entityType,
+        targetEntityId: record._id,
+        previousStatus,
+        newStatus: record.status,
+        updatedAt: record.updatedAt,
+      });
+    }
+    const statusTransition = auditStatusTransitions && hasStatusTransition
       ? { previousStatus, newStatus: record.status }
       : {};
     const auditFailure = await audit(response, {
