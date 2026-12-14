@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import apiClient from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { resourceConfigs } from '../config/resources.js';
+import GlobalSearch from './GlobalSearch.jsx';
 
 const navigation = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -82,7 +83,7 @@ export default function AppLayout() {
       <div className="content-shell">
         <header className="topbar">
           <div className="breadcrumbs"><span>Workspace</span><b>/</b><strong>{currentTitle}</strong></div>
-          <div className="topbar-actions"><span className="today-label">Sales &amp; marketing intelligence</span><span className="topbar-avatar">{initials}</span><button className="button button-quiet topbar-signout" onClick={signOut}>Sign out</button></div>
+          <div className="topbar-actions"><GlobalSearch /><span className="today-label">Sales &amp; marketing intelligence</span><span className="topbar-avatar">{initials}</span><button className="button button-quiet topbar-signout" onClick={signOut}>Sign out</button></div>
         </header>
         <main className="main-content"><Outlet /></main>
         <footer className="app-footer"><span>MarketPulse workspace</span><span>Sales and marketing intelligence</span></footer>

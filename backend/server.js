@@ -15,6 +15,7 @@ import errorHandler from './src/middleware/errorHandler.js';
 import authenticate from './src/middleware/authenticate.js';
 import authRoutes from './src/routes/auth.js';
 import adminRoutes from './src/routes/admin.js';
+import searchRoutes from './src/routes/search.js';
 
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 
@@ -26,6 +27,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/search', searchRoutes);
 app.use('/api/companies', authenticate, companyRoutes);
 app.use('/api/contacts', authenticate, contactRoutes);
 app.use('/api/leads', authenticate, leadRoutes);

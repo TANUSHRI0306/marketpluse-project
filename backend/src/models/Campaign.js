@@ -38,6 +38,8 @@ const campaignSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+campaignSchema.index({ name: 'text', type: 'text', status: 'text' });
+
 const Campaign = mongoose.models.Campaign || mongoose.model('Campaign', campaignSchema);
 
 export default Campaign;

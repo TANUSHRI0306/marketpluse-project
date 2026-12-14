@@ -83,6 +83,8 @@ All endpoints use the `/api` prefix. The four resources support these operations
 | Leads | `/api/leads` | `/api/leads/:id` |
 | Campaigns | `/api/campaigns` | `/api/campaigns/:id` |
 
+Authenticated global search is available at `GET /api/search?q=acme&limit=5`. It returns grouped Company, Contact, Lead, and Campaign matches, with at most 5 results per entity by default and 10 maximum. Queries are trimmed, normalized, limited to 100 characters, and searched as literal text terms. Search uses MongoDB text indexes declared on the four resource schemas; make sure those indexes are built in Atlas when automatic index creation is disabled. Text search matches indexed terms rather than arbitrary partial substrings. Selecting a result opens the corresponding existing entity list page.
+
 Use `GET` on the collection URL to list records and `POST` to create one. Use `GET`, `PUT`, or `DELETE` on the URL ending in `/:id` to retrieve, update, or delete one record. `PUT` accepts one or more supported fields and validates the changed fields.
 
 List endpoints accept `page` (default `1`) and `limit` (default `20`, maximum `100`). Responses include `data` and pagination metadata. Supported filters are company `industry` and `status`; contact `company`; lead `contact`, `company`, `status`, and `source`; campaign `status` and `type`.

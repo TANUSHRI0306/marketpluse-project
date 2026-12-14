@@ -18,6 +18,8 @@ const companySchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+companySchema.index({ name: 'text', domain: 'text', industry: 'text', location: 'text' });
+
 const Company = mongoose.models.Company || mongoose.model('Company', companySchema);
 
 export default Company;

@@ -19,6 +19,8 @@ const contactSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+contactSchema.index({ firstName: 'text', lastName: 'text', email: 'text', jobTitle: 'text' });
+
 const Contact = mongoose.models.Contact || mongoose.model('Contact', contactSchema);
 
 export default Contact;

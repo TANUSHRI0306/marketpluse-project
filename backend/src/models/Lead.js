@@ -30,6 +30,8 @@ const leadSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+leadSchema.index({ notes: 'text', source: 'text', status: 'text' });
+
 const Lead = mongoose.models.Lead || mongoose.model('Lead', leadSchema);
 
 export default Lead;
