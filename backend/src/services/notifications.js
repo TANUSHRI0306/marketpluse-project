@@ -69,4 +69,37 @@ export function createStatusNotificationEmitter({
   };
 }
 
+export function createLeadAssignmentNotificationEmitter({
+  NotificationModel = Notification,
+  logger = (message) => console.warn(message),
+} = {}) {
+  return async function notifyLeadAssignment({ actorId, recipientId, leadId, previousAssigneeId, newAssigneeId, updatedAt }) {
+    if (!newAssigneeId || String(newAssigneeId) === String(actorId)) return;
+    const occurredAt = updatedAt instanceof Date ? updatedAt.toISOString() : String(updatedAt || '');
+    const eventKey = createHash('sha256')
+      .update(['lead_assigned', String(leadId), String(previousAssigneeId || ''), String(newAssigneeId), occurredAt].join(':'))
+      .digest('hex');
+    try {
+      await NotificationModel.updateOne(
+        { recipient: recipientId, eventKey },
+        { $setOnInsert: {
+          recipient: recipientId,
+          eventKey,
+          type: 'lead_assigned',
+          title: 'Lead assigned to you',
+          message: 'A lead was assigned to you.',
+          entityType: 'Lead',
+          entityId: leadId,
+          isRead: false,
+          readAt: null,
+        } },
+        { upsert: true },
+      );
+    } catch {
+      logger('MarketPulse assignment notification creation failed. The assignment remains saved.');
+    }
+  };
+}
+
 export const notifyStatusTransition = createStatusNotificationEmitter();
+export const notifyLeadAssignment = createLeadAssignmentNotificationEmitter();

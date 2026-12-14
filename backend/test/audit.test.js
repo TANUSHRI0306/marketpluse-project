@@ -68,6 +68,33 @@ test('audit logger preserves valid lead status transitions and excludes other va
   assert.equal(JSON.stringify(saved).includes('private'), false);
 });
 
+test('audit logger stores only valid assignee IDs for assignment events', async () => {
+  let saved;
+  class FakeAuditLog {
+    constructor(value) { this.value = value; }
+    async save() { saved = this.value; }
+  }
+  const logger = createAuditLogger({ AuditLogModel: FakeAuditLog });
+  const previousAssigneeId = new mongoose.Types.ObjectId();
+  const newAssigneeId = new mongoose.Types.ObjectId();
+  await logger({
+    actorId: new mongoose.Types.ObjectId(),
+    action: 'lead.assigned',
+    entityType: 'Lead',
+    metadata: {
+      changedFields: ['assignedTo', 'password'],
+      previousAssigneeId: String(previousAssigneeId),
+      newAssigneeId: String(newAssigneeId),
+      token: 'must-not-be-stored',
+    },
+  });
+  assert.deepEqual(saved.metadata, {
+    changedFields: ['assignedTo'],
+    previousAssigneeId: String(previousAssigneeId),
+    newAssigneeId: String(newAssigneeId),
+  });
+});
+
 test('audit logger failure is visible to the caller without exposing the original error', async () => {
   class FailingAuditLog {
     async save() { throw new Error('private database details'); }

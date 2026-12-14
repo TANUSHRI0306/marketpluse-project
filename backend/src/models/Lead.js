@@ -4,6 +4,8 @@ const leadSchema = new mongoose.Schema(
   {
     contact: { type: mongoose.Schema.Types.ObjectId, ref: 'Contact', index: true },
     company: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
+    // Optional so existing and unassigned leads remain valid.
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     source: {
       type: String,
       enum: [

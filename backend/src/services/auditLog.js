@@ -4,6 +4,7 @@ const SAFE_CHANGED_FIELDS = new Set([
   'name', 'website', 'domain', 'industry', 'companySize', 'location', 'description', 'status',
   'firstName', 'lastName', 'email', 'jobTitle', 'phone', 'company', 'contact', 'source',
   'score', 'notes', 'type', 'startDate', 'endDate', 'budget',
+  'assignedTo',
 ]);
 const LEAD_STATUSES = new Set(['new', 'contacted', 'qualified', 'converted', 'lost']);
 
@@ -26,6 +27,11 @@ function safeMetadata(metadata = {}) {
   if (metadata.method === 'password') result.method = metadata.method;
   if (LEAD_STATUSES.has(metadata.previousStatus)) result.previousStatus = metadata.previousStatus;
   if (LEAD_STATUSES.has(metadata.newStatus)) result.newStatus = metadata.newStatus;
+  for (const field of ['previousAssigneeId', 'newAssigneeId']) {
+    if (Object.hasOwn(metadata, field) && (metadata[field] === null || (typeof metadata[field] === 'string' && /^[a-f\d]{24}$/i.test(metadata[field])))) {
+      result[field] = metadata[field];
+    }
+  }
   return result;
 }
 

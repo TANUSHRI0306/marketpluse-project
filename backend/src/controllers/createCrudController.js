@@ -34,6 +34,10 @@ function pickFields(body, allowedFields) {
 
 export function buildFilters(query, filterFields, Model) {
   const filters = {};
+  if (Object.hasOwn(filterFields, 'assignedTo') && Object.hasOwn(filterFields, 'unassigned')
+    && query.assignedTo !== undefined && query.unassigned !== undefined) {
+    return { error: 'Use either assignedTo or unassigned, not both.' };
+  }
 
   for (const [field, type] of Object.entries(filterFields)) {
     const value = query[field];
@@ -59,6 +63,10 @@ export function buildFilters(query, filterFields, Model) {
         return { error: `Invalid ${field} filter.` };
       }
       filters[field] = new mongoose.Types.ObjectId(normalizedValue);
+    } else if (type === 'unassigned') {
+      if (!['true', 'false'].includes(normalizedValue)) return { error: 'unassigned must be true or false.' };
+      if (normalizedValue === 'true') filters.assignedTo = null;
+      else filters.assignedTo = { $ne: null };
     } else {
       filters[field] = normalizedValue;
     }

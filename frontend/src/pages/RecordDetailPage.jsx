@@ -5,6 +5,9 @@ import { getApiError } from '../api/errors.js';
 import apiServices from '../api/services.js';
 import { resourceConfigs } from '../config/resources.js';
 import RecordForm from '../components/RecordForm.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+import adminApi from '../api/admin.js';
+import leadsApi from '../api/leads.js';
 
 function recordTitle(resource, record) {
   if (resource === 'contacts') return `${record.firstName} ${record.lastName}`.trim();
@@ -49,6 +52,7 @@ function RelatedRecords({ title, resource, records, emptyMessage }) {
 }
 
 export default function RecordDetailPage() {
+  const { user } = useAuth();
   const { resource, id } = useParams();
   const config = resourceConfigs[resource];
   const service = apiServices[resource];
@@ -67,6 +71,11 @@ export default function RecordDetailPage() {
   const [formLoading, setFormLoading] = useState(false);
   const [options, setOptions] = useState({});
   const [deleting, setDeleting] = useState(false);
+  const [assignees, setAssignees] = useState([]);
+  const [assignmentValue, setAssignmentValue] = useState('');
+  const [assignmentLoading, setAssignmentLoading] = useState(false);
+  const [assignmentSaving, setAssignmentSaving] = useState(false);
+  const [assignmentError, setAssignmentError] = useState('');
 
   const loadRecord = useCallback(async () => {
     setLoading(true);
@@ -77,6 +86,7 @@ export default function RecordDetailPage() {
     try {
       const result = await service.get(id);
       setRecord(result.data);
+      if (resource === 'leads') setAssignmentValue(result.data.assignedTo?._id || '');
       if (resource === 'companies') {
         setRelatedLoading(true);
         const [contactsResult, leadsResult] = await Promise.allSettled([
@@ -103,6 +113,17 @@ export default function RecordDetailPage() {
 
   useEffect(() => { loadRecord(); }, [loadRecord]);
 
+  useEffect(() => {
+    if (resource !== 'leads' || user?.role !== 'admin') return;
+    let active = true;
+    setAssignmentLoading(true);
+    adminApi.listUsers({ page: 1, limit: 100 })
+      .then((result) => { if (active) setAssignees(result.data); })
+      .catch((requestError) => { if (active) setAssignmentError(getApiError(requestError).message); })
+      .finally(() => { if (active) setAssignmentLoading(false); });
+    return () => { active = false; };
+  }, [resource, user?.role]);
+
   const openEdit = async () => {
     setFormError('');
     setFormLoading(true);
@@ -123,6 +144,24 @@ export default function RecordDetailPage() {
     setRecord(result.data);
     setFormOpen(false);
     setNotice(`${config.singular} updated successfully.`);
+  };
+
+  const saveAssignment = async (event) => {
+    event.preventDefault();
+    setAssignmentSaving(true);
+    setAssignmentError('');
+    try {
+      const result = await leadsApi.assign(id, assignmentValue || null);
+      setRecord(result.data);
+      setAssignmentValue(result.data.assignedTo?._id || '');
+      setNotice('Lead assignment updated.');
+    } catch (requestError) {
+      setAssignmentError(requestError.response?.status === 403
+        ? 'Only administrators can change lead assignments.'
+        : getApiError(requestError).message);
+    } finally {
+      setAssignmentSaving(false);
+    }
   };
 
   const deleteRecord = async () => {
@@ -179,6 +218,18 @@ export default function RecordDetailPage() {
           <div className="detail-field"><span>Last updated</span><strong>{record.updatedAt ? new Date(record.updatedAt).toLocaleString() : '—'}</strong></div>
         </div>
       </section>
+
+      {resource === 'leads' && <section className="panel lead-assignment-panel" aria-labelledby="lead-assignment-heading">
+        <div><h2 id="lead-assignment-heading">Lead owner</h2><p>All signed-in workspace members can view leads. Only administrators can assign them.</p></div>
+        {user?.role === 'admin' ? <form className="lead-assignment-form" onSubmit={saveAssignment}>
+          <label htmlFor="lead-assignee">Assigned to</label>
+          <select id="lead-assignee" value={assignmentValue} onChange={(event) => setAssignmentValue(event.target.value)} disabled={assignmentLoading || assignmentSaving}>
+            <option value="">Unassigned</option>{assignees.map((assignee) => <option value={assignee.id} key={assignee.id}>{assignee.name}</option>)}
+          </select>
+          <button className="button button-primary" disabled={assignmentLoading || assignmentSaving || assignmentValue === (record.assignedTo?._id || '')}>{assignmentLoading ? 'Loading users…' : assignmentSaving ? 'Saving…' : 'Save assignment'}</button>
+          {assignmentError && <span className="notice notice-error" role="alert">{assignmentError}</span>}
+        </form> : <p className="lead-assignment-current">{record.assignedTo?.name || 'Unassigned'}</p>}
+      </section>}
 
       {resource === 'companies' && <>
         {relatedError && <div className="notice notice-warning" role="status">Some related records could not be loaded: {relatedError}</div>}

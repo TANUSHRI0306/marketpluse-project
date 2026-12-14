@@ -8,6 +8,8 @@ const leadController = createCrudController({
   filters: {
     contact: 'objectId',
     company: 'objectId',
+    assignedTo: 'objectId',
+    unassigned: 'unassigned',
     source: 'enum',
     status: 'enum',
     minScore: { kind: 'scoreRange', field: 'score', operator: '$gte' },
@@ -18,6 +20,7 @@ const leadController = createCrudController({
   populate: [
     { path: 'contact', select: 'firstName lastName email jobTitle' },
     { path: 'company', select: 'name domain industry status' },
+    { path: 'assignedTo', select: 'name' },
   ],
 });
 

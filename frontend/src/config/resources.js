@@ -76,6 +76,7 @@ export const resourceConfigs = {
       { name: 'notes', label: 'Notes', type: 'textarea', wide: true },
     ],
     filters: [
+      { name: 'assignment', label: 'Assignment', type: 'assignment' },
       { name: 'status', label: 'Status', type: 'select', options: ['new', 'contacted', 'qualified', 'converted', 'lost'] },
       { name: 'source', label: 'Source', type: 'select', options: ['website', 'referral', 'social_media', 'email_campaign', 'event', 'advertisement', 'partner', 'outbound', 'other'] },
       { name: 'company', label: 'Company', type: 'select', optionResource: 'companies' },
@@ -84,6 +85,7 @@ export const resourceConfigs = {
     columns: [
       { label: 'Contact', render: (record) => record.contact ? `${record.contact.firstName} ${record.contact.lastName}` : '—' },
       { label: 'Company', render: (record) => record.company?.name || '—' },
+      { label: 'Assigned to', render: (record) => record.assignedTo?.name || 'Unassigned' },
       { label: 'Source', render: (record) => record.source || '—' },
       { label: 'Score', render: (record) => record.score ?? '—' },
       { label: 'Status', render: (record) => record.status, badge: true },

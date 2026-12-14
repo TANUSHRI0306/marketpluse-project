@@ -100,7 +100,7 @@ export default function NotificationsPage() {
   return (
     <div className="page-stack notifications-page">
       <section className="page-heading-row">
-        <div><span className="eyebrow">WORKSPACE UPDATES</span><h1>Notifications</h1><p>Your personal feed of lead and campaign status changes.</p></div>
+        <div><span className="eyebrow">WORKSPACE UPDATES</span><h1>Notifications</h1><p>Your personal feed of lead assignments and lead or campaign status changes.</p></div>
         <div className="notification-heading-actions"><span className="notification-unread-count">{unreadCount ?? '—'} unread</span><button className="button button-secondary" onClick={markAllRead} disabled={loading || working === 'all' || unreadCount == null || unreadCount === 0}><CheckCheck size={15} /> Mark all read</button></div>
       </section>
 
@@ -108,7 +108,7 @@ export default function NotificationsPage() {
 
       <section className="panel notification-panel" aria-label="Your notifications">
         {loading && <div className="notification-state" role="status">Loading notifications…</div>}
-        {!loading && !error && notifications.length === 0 && <div className="notification-state"><Bell size={24} /><strong>No notifications yet</strong><span>Lead and campaign status changes from other workspace members will appear here.</span></div>}
+        {!loading && !error && notifications.length === 0 && <div className="notification-state"><Bell size={24} /><strong>No notifications yet</strong><span>Lead assignments and lead or campaign status changes will appear here.</span></div>}
         {!loading && notifications.length > 0 && <div className="notification-list">
           {notifications.map((notification) => {
             const to = entityPath(notification);

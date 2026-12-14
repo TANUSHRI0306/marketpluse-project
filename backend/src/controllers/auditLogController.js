@@ -27,6 +27,8 @@ function safeAuditEntry(entry) {
       ...(entry.metadata?.method ? { method: entry.metadata.method } : {}),
       ...(entry.metadata?.previousStatus ? { previousStatus: entry.metadata.previousStatus } : {}),
       ...(entry.metadata?.newStatus ? { newStatus: entry.metadata.newStatus } : {}),
+      ...(Object.hasOwn(entry.metadata || {}, 'previousAssigneeId') ? { previousAssigneeId: entry.metadata.previousAssigneeId } : {}),
+      ...(Object.hasOwn(entry.metadata || {}, 'newAssigneeId') ? { newAssigneeId: entry.metadata.newAssigneeId } : {}),
     },
   };
 }

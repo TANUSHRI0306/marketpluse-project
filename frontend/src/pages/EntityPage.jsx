@@ -5,6 +5,7 @@ import { getApiError } from '../api/errors.js';
 import apiServices from '../api/services.js';
 import { resourceConfigs } from '../config/resources.js';
 import RecordForm from '../components/RecordForm.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const PAGE_SIZE = 10;
 
@@ -20,6 +21,9 @@ function displayFilterOption(resource, record) {
 }
 
 function FilterControl({ filter, value, options, onChange }) {
+  if (filter.type === 'assignment') return <select value={value} onChange={(event) => onChange(event.target.value)} aria-label="Filter leads by assignment">
+    <option value="">All leads</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option><option value="assigned">Assigned to anyone</option>
+  </select>;
   if (filter.type === 'text') {
     return <input value={value} placeholder={filter.placeholder} onChange={(event) => onChange(event.target.value)} aria-label={`Filter by ${filter.label}`} />;
   }
@@ -36,6 +40,7 @@ function FilterControl({ filter, value, options, onChange }) {
 }
 
 export default function EntityPage() {
+  const { user } = useAuth();
   const { resource } = useParams();
   const config = resourceConfigs[resource];
   const service = apiServices[resource];
@@ -52,10 +57,14 @@ export default function EntityPage() {
   const [editing, setEditing] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
 
-  const activeFilters = useMemo(
-    () => Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
-    [filters],
-  );
+  const activeFilters = useMemo(() => Object.fromEntries(Object.entries(filters).flatMap(([name, value]) => {
+    if (!value) return [];
+    if (name !== 'assignment') return [[name, value]];
+    if (value === 'mine' && user?.id) return [['assignedTo', user.id]];
+    if (value === 'unassigned') return [['unassigned', 'true']];
+    if (value === 'assigned') return [['unassigned', 'false']];
+    return [];
+  })), [filters, user?.id]);
 
   useEffect(() => {
     let active = true;

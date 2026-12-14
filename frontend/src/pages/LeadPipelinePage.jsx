@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, RefreshCw, UserRoundSearch } from 'lucide-react';
 import leadsApi from '../api/leads.js';
 import { getApiError } from '../api/errors.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const STATUSES = [
   { value: 'new', label: 'New' },
@@ -42,6 +43,7 @@ function PipelineCard({ lead, updating, onStatusChange, onDragStart }) {
         {lead.contact?.email && <span>{lead.contact.email}</span>}
       </div>
       {lead.source && <span className="pipeline-source">Source: {display(lead.source)}</span>}
+      <span className="pipeline-assignee">Assigned to: {lead.assignedTo?.name || 'Unassigned'}</span>
       {lead.notes && <p className="pipeline-notes">{lead.notes}</p>}
       <label className="pipeline-status-control">
         <span>Move lead to</span>
@@ -59,7 +61,15 @@ function PipelineCard({ lead, updating, onStatusChange, onDragStart }) {
 }
 
 export default function LeadPipelinePage() {
-  const [filters, setFilters] = useState({ source: '', minScore: '', maxScore: '' });
+  const { user } = useAuth();
+  const [filters, setFilters] = useState({ source: '', minScore: '', maxScore: '', assignment: '' });
+  const apiFilters = useMemo(() => {
+    const result = { source: filters.source, minScore: filters.minScore, maxScore: filters.maxScore };
+    if (filters.assignment === 'mine' && user?.id) result.assignedTo = user.id;
+    if (filters.assignment === 'unassigned') result.unassigned = 'true';
+    if (filters.assignment === 'assigned') result.unassigned = 'false';
+    return result;
+  }, [filters, user?.id]);
   const [columns, setColumns] = useState(INITIAL_COLUMNS);
   const [pagination, setPagination] = useState(INITIAL_PAGINATION);
   const [loading, setLoading] = useState(true);
@@ -75,7 +85,7 @@ export default function LeadPipelinePage() {
     try {
       const responses = await Promise.all(STATUSES.map(async ({ value }) => [
         value,
-        await leadsApi.list({ page: 1, limit: PAGE_SIZE, status: value, ...filters }),
+        await leadsApi.list({ page: 1, limit: PAGE_SIZE, status: value, ...apiFilters }),
       ]));
       setColumns(Object.fromEntries(responses.map(([status, response]) => [status, response.data])));
       setPagination(Object.fromEntries(responses.map(([status, response]) => [status, response.pagination])));
@@ -86,7 +96,7 @@ export default function LeadPipelinePage() {
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [apiFilters]);
 
   useEffect(() => { loadBoard(); }, [loadBoard, reloadKey]);
 
@@ -97,7 +107,7 @@ export default function LeadPipelinePage() {
     setLoadingMore(status);
     setError('');
     try {
-      const response = await leadsApi.list({ page: nextPage, limit: PAGE_SIZE, status, ...filters });
+      const response = await leadsApi.list({ page: nextPage, limit: PAGE_SIZE, status, ...apiFilters });
       setColumns((current) => ({
         ...current,
         [status]: [...current[status], ...response.data.filter((record) => !current[status].some((existing) => existing._id === record._id))],
@@ -181,6 +191,9 @@ export default function LeadPipelinePage() {
 
       <section className="panel pipeline-toolbar" aria-label="Lead pipeline filters">
         <div className="pipeline-filters">
+          <label>Assignment<select disabled={Boolean(updatingId || loadingMore)} value={filters.assignment} onChange={(event) => updateFilter('assignment', event.target.value)}>
+            <option value="">All leads</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option><option value="assigned">Assigned to anyone</option>
+          </select></label>
           <label>Source<select disabled={Boolean(updatingId || loadingMore)} value={filters.source} onChange={(event) => updateFilter('source', event.target.value)}>
             <option value="">All sources</option>
             {['website', 'referral', 'social_media', 'email_campaign', 'event', 'advertisement', 'partner', 'outbound', 'other'].map((source) => <option value={source} key={source}>{display(source)}</option>)}

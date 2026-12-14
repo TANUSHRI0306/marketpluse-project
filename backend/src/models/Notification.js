@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const notificationSchema = new mongoose.Schema({
   recipient: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  type: { type: String, required: true, enum: ['lead_status_changed', 'campaign_status_changed'] },
+  type: { type: String, required: true, enum: ['lead_status_changed', 'campaign_status_changed', 'lead_assigned'] },
   title: { type: String, required: true, trim: true, maxlength: 80 },
   message: { type: String, required: true, trim: true, maxlength: 240 },
   entityType: { type: String, required: true, enum: ['Lead', 'Campaign'] },

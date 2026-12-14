@@ -12,6 +12,7 @@ const ACTIONS = [
   'company.created', 'company.updated', 'company.deleted',
   'contact.created', 'contact.updated', 'contact.deleted',
   'lead.created', 'lead.updated', 'lead.deleted',
+  'lead.assigned',
   'campaign.created', 'campaign.updated', 'campaign.deleted',
 ];
 const ENTITY_TYPES = ['Auth', 'User', 'Company', 'Contact', 'Lead', 'Campaign'];
@@ -30,6 +31,11 @@ function describeMetadata(metadata = {}) {
   const details = [];
   if (metadata.changedFields?.length) details.push(`Changed: ${metadata.changedFields.join(', ')}`);
   if (metadata.previousStatus && metadata.newStatus) details.push(`Lead status: ${metadata.previousStatus} to ${metadata.newStatus}`);
+  if (Object.hasOwn(metadata, 'previousAssigneeId') || Object.hasOwn(metadata, 'newAssigneeId')) {
+    const previous = metadata.previousAssigneeId ? metadata.previousAssigneeId.slice(-6) : 'unassigned';
+    const next = metadata.newAssigneeId ? metadata.newAssigneeId.slice(-6) : 'unassigned';
+    details.push(`Assignee: ${previous} to ${next}`);
+  }
   if (metadata.previousRole && metadata.newRole) details.push(`Role: ${metadata.previousRole} → ${metadata.newRole}`);
   if (metadata.method) details.push(`Method: ${metadata.method}`);
   return details.join(' · ') || '—';

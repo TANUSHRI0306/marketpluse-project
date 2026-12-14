@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS = [
   'contact.deleted',
   'lead.created',
   'lead.updated',
+  'lead.assigned',
   'lead.deleted',
   'campaign.created',
   'campaign.updated',
@@ -26,6 +27,7 @@ const SAFE_CHANGED_FIELDS = [
   'name', 'website', 'domain', 'industry', 'companySize', 'location', 'description', 'status',
   'firstName', 'lastName', 'email', 'jobTitle', 'phone', 'company', 'contact', 'source',
   'score', 'notes', 'type', 'startDate', 'endDate', 'budget',
+  'assignedTo',
 ];
 const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'converted', 'lost'];
 
@@ -36,6 +38,8 @@ const metadataSchema = new mongoose.Schema({
   method: { type: String, enum: ['password'] },
   previousStatus: { type: String, enum: LEAD_STATUSES },
   newStatus: { type: String, enum: LEAD_STATUSES },
+  previousAssigneeId: { type: String, maxlength: 24 },
+  newAssigneeId: { type: String, maxlength: 24 },
 }, { _id: false, strict: 'throw' });
 
 const auditLogSchema = new mongoose.Schema({
