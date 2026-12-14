@@ -31,6 +31,7 @@ const leadSchema = new mongoose.Schema(
 );
 
 leadSchema.index({ notes: 'text', source: 'text', status: 'text' });
+leadSchema.index({ createdAt: 1 });
 
 const Lead = mongoose.models.Lead || mongoose.model('Lead', leadSchema);
 

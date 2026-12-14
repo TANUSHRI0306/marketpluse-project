@@ -1,30 +1,38 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, ArrowRight, Building2, Megaphone, RefreshCw, Users } from 'lucide-react';
+import { Activity, Building2, Megaphone, RefreshCw, Users } from 'lucide-react';
 import {
   Bar,
-  BarChart as RechartsBarChart,
+  BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart as RechartsPieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import apiServices from '../api/services.js';
+import analyticsApi from '../api/analytics.js';
 import { getApiError } from '../api/errors.js';
 
-const chartColors = ['#5267e8', '#12a987', '#f4a340', '#de6f89', '#7a63d2', '#43a3bd'];
+function localDate(value) {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const day = String(value.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
-function summarize(records, key) {
-  const totals = new Map();
-  records.forEach((record) => {
-    const label = record[key] || 'Not specified';
-    totals.set(label, (totals.get(label) || 0) + 1);
-  });
-  return [...totals.entries()].map(([name, value]) => ({ name, value }));
+function initialRange() {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - 29);
+  return { from: localDate(start), to: localDate(end) };
+}
+
+function formatNumber(value) {
+  return new Intl.NumberFormat().format(value);
+}
+
+function displayLabel(value) {
+  return String(value || 'unspecified').replaceAll('_', ' ');
 }
 
 function MetricCard({ label, value, detail, icon: Icon, tone }) {
@@ -40,10 +48,8 @@ function MetricCard({ label, value, detail, icon: Icon, tone }) {
 
 function ChartPanel({ title, note, children }) {
   return (
-    <section className="panel chart-panel">
-      <div className="panel-heading">
-        <div><h2>{title}</h2><p>{note}</p></div>
-      </div>
+    <section className="panel chart-panel analytics-chart-panel">
+      <div className="panel-heading"><div><h2>{title}</h2><p>{note}</p></div></div>
       {children}
     </section>
   );
@@ -53,7 +59,60 @@ function EmptyChart({ message }) {
   return <div className="chart-empty"><Activity size={22} /><span>{message}</span></div>;
 }
 
+function DistributionChart({ data, label, color, emptyMessage }) {
+  if (!data.length) return <EmptyChart message={emptyMessage} />;
+  return (
+    <div className="analytics-bar-wrap" role="img" aria-label={label}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} layout="vertical" margin={{ top: 5, right: 18, left: 20, bottom: 5 }}>
+          <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#edf0f6" />
+          <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: '#7c8499', fontSize: 10 }} />
+          <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} tick={{ fill: '#7c8499', fontSize: 10 }} tickFormatter={displayLabel} />
+          <Tooltip formatter={(value) => [formatNumber(value), 'Leads']} labelFormatter={displayLabel} />
+          <Bar dataKey="count" name="Leads" fill={color} radius={[0, 5, 5, 0]} maxBarSize={24} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function CampaignSummary({ campaigns }) {
+  if (campaigns.count === 0) return <EmptyChart message="No campaigns have been created yet." />;
+  return (
+    <div className="campaign-summary">
+      <div className="campaign-summary-metrics">
+        <div><span>Active</span><strong>{formatNumber(campaigns.activeCount)}</strong></div>
+        <div><span>Budget entered</span><strong>{formatNumber(campaigns.budgetTotal)}</strong></div>
+        <div><span>Active budget</span><strong>{formatNumber(campaigns.activeBudget)}</strong></div>
+      </div>
+      <p className="analytics-explainer">Budget totals include {formatNumber(campaigns.budgetedCount)} of {formatNumber(campaigns.count)} campaigns with a budget entered. No currency is stored.</p>
+      <div className="campaign-status-list" aria-label="Campaign counts by status">
+        {campaigns.byStatus.map((item) => <div className="campaign-status-row" key={item.name}>
+          <span className={`status-badge status-${item.name}`}>{displayLabel(item.name)}</span>
+          <strong>{formatNumber(item.count)}</strong>
+          <small>{formatNumber(item.budgetTotal)} budget</small>
+        </div>)}
+      </div>
+      <Link className="analytics-inline-link" to="/campaigns">View campaigns</Link>
+    </div>
+  );
+}
+
+function RecentActivity({ activity }) {
+  if (!activity.length) return <EmptyChart message="No audit activity exists in this date range." />;
+  return (
+    <ol className="analytics-activity-list">
+      {activity.map((entry) => <li key={entry.id}>
+        <span className="analytics-activity-dot" aria-hidden="true" />
+        <div><strong>{displayLabel(entry.action)}</strong><span>{entry.actor?.name || 'Former or unavailable user'} · {entry.entityType}{entry.targetEntityId ? ` · ${entry.targetEntityId.slice(-6)}` : ''}</span></div>
+        <time dateTime={entry.timestamp}>{new Date(entry.timestamp).toLocaleString()}</time>
+      </li>)}
+    </ol>
+  );
+}
+
 export default function Dashboard() {
+  const [range, setRange] = useState(initialRange);
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,134 +122,74 @@ export default function Dashboard() {
     setLoading(true);
     setError('');
     try {
-      const [companies, contacts, leads, campaigns, activeCampaigns] = await Promise.all([
-        apiServices.companies.list({ page: 1, limit: 100 }),
-        apiServices.contacts.list({ page: 1, limit: 1 }),
-        apiServices.leads.list({ page: 1, limit: 100 }),
-        apiServices.campaigns.list({ page: 1, limit: 100 }),
-        apiServices.campaigns.list({ page: 1, limit: 1, status: 'active' }),
-      ]);
-      setDashboard({ companies, contacts, leads, campaigns, activeCampaigns });
+      const response = await analyticsApi.get(range);
+      setDashboard(response.data);
     } catch (requestError) {
-      setError(getApiError(requestError).message);
       setDashboard(null);
+      setError(getApiError(requestError).message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [range]);
 
   useEffect(() => { loadDashboard(); }, [loadDashboard, reloadKey]);
 
-  const leadStatuses = dashboard ? summarize(dashboard.leads.data, 'status') : [];
-  const companyIndustries = dashboard ? summarize(dashboard.companies.data, 'industry') : [];
-  const campaignTypes = dashboard
-    ? [...dashboard.campaigns.data.reduce((totals, campaign) => {
-      const type = campaign.type || 'Not specified';
-      totals.set(type, (totals.get(type) || 0) + (Number(campaign.budget) || 0));
-      return totals;
-    }, new Map())].map(([name, budget]) => ({ name, budget }))
-    : [];
+  const updateRange = (field, value) => setRange((current) => ({ ...current, [field]: value }));
+  const leads = dashboard?.leadAnalytics;
+  const campaigns = dashboard?.campaigns;
+  const conversionRate = leads?.conversion.rate;
 
   return (
-    <div className="page-stack">
+    <div className="page-stack analytics-dashboard">
       <section className="welcome-banner">
-        <div>
-          <span className="eyebrow">YOUR WORKSPACE</span>
-          <h1>Good work starts with a clear pulse.</h1>
-          <p>Here’s what’s happening across your companies, contacts, leads, and campaigns.</p>
-        </div>
+        <div><span className="eyebrow">YOUR WORKSPACE</span><h1>Sales intelligence at a glance.</h1><p>Workspace totals, lead outcomes, campaign plans, and recent recorded activity.</p></div>
         <div className="welcome-mark"><Activity size={30} /></div>
       </section>
 
-      {error && (
-        <div className="notice notice-error" role="alert">
-          <span>{error}</span>
-          <button className="button button-quiet" onClick={() => setReloadKey((key) => key + 1)}><RefreshCw size={15} /> Retry</button>
+      <section className="panel analytics-toolbar" aria-label="Analytics date range">
+        <div><strong>Lead and activity date range</strong><span>Dates are interpreted as UTC calendar days. Lead cohort and audit activity use this period; workspace totals and campaign summaries show current records.</span></div>
+        <div className="analytics-date-controls">
+          <label>From<input type="date" value={range.from} max={range.to} onChange={(event) => updateRange('from', event.target.value)} /></label>
+          <label>To<input type="date" value={range.to} min={range.from} max={localDate(new Date())} onChange={(event) => updateRange('to', event.target.value)} /></label>
         </div>
-      )}
-
-      <section className="metric-grid" aria-label="Workspace totals">
-        <MetricCard label="Companies" value={loading ? '—' : dashboard?.companies.pagination.total ?? '—'} detail="Accounts in your workspace" icon={Building2} tone="blue" />
-        <MetricCard label="Contacts" value={loading ? '—' : dashboard?.contacts.pagination.total ?? '—'} detail="People in your network" icon={Users} tone="teal" />
-        <MetricCard label="Leads" value={loading ? '—' : dashboard?.leads.pagination.total ?? '—'} detail="Across all lead statuses" icon={Activity} tone="amber" />
-        <MetricCard label="Active campaigns" value={loading ? '—' : dashboard?.activeCampaigns.pagination.total ?? '—'} detail="Currently running" icon={Megaphone} tone="rose" />
       </section>
 
-      <div className="chart-grid">
-        <ChartPanel title="Lead pipeline" note="Status across the latest 100 leads">
-          {loading ? <div className="chart-empty">Loading lead data…</div> : error ? <EmptyChart message="Lead data is unavailable." /> : leadStatuses.length === 0 ? <EmptyChart message="No leads yet. Add a lead to see your pipeline." /> : (
-            <div className="chart-content">
-              <div className="donut-wrap">
-                <ResponsiveContainer width="100%" height="100%">
-                  <RechartsPieChart>
-                    <Pie data={leadStatuses} dataKey="value" nameKey="name" innerRadius={58} outerRadius={86} paddingAngle={4} stroke="none">
-                      {leadStatuses.map((item, index) => <Cell key={item.name} fill={chartColors[index % chartColors.length]} />)}
-                    </Pie>
-                    <Tooltip />
-                  </RechartsPieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="chart-legend">
-                {leadStatuses.map((item, index) => (
-                  <div className="legend-row" key={item.name}>
-                    <span className="legend-dot" style={{ backgroundColor: chartColors[index % chartColors.length] }} />
-                    <span>{item.name.replaceAll('_', ' ')}</span><strong>{item.value}</strong>
-                  </div>
-                ))}
-              </div>
+      {error && <div className="notice notice-error" role="alert"><span>{error}</span><button className="button button-quiet" onClick={() => setReloadKey((key) => key + 1)}><RefreshCw size={15} /> Retry</button></div>}
+      {!loading && !error && dashboard?.dataState === 'empty' && <div className="notice notice-warning" role="status">No CRM records are available yet. Counts below are confirmed empty results from the connected database.</div>}
+
+      <section className="metric-grid" aria-label="Current workspace totals">
+        <MetricCard label="Companies" value={loading || error ? '—' : formatNumber(dashboard.totals.companies)} detail="Current records" icon={Building2} tone="blue" />
+        <MetricCard label="Contacts" value={loading || error ? '—' : formatNumber(dashboard.totals.contacts)} detail="Current records" icon={Users} tone="teal" />
+        <MetricCard label="Leads" value={loading || error ? '—' : formatNumber(dashboard.totals.leads)} detail="All current statuses" icon={Activity} tone="amber" />
+        <MetricCard label="Campaigns" value={loading || error ? '—' : formatNumber(dashboard.totals.campaigns)} detail="Current records" icon={Megaphone} tone="rose" />
+      </section>
+
+      <div className="analytics-grid">
+        <ChartPanel title="Lead status" note={loading ? 'Loading the selected lead cohort…' : error ? 'Lead cohort is unavailable.' : `Current status for ${formatNumber(leads.created)} leads created from ${dashboard.range.from} to ${dashboard.range.to}`}>
+          {loading ? <div className="chart-empty" role="status">Loading lead analytics…</div> : error ? <EmptyChart message="Lead analytics are unavailable." /> : <DistributionChart data={leads.byStatus} label="Lead counts by current status" color="#5267e8" emptyMessage="No leads were created in this date range." />}
+        </ChartPanel>
+
+        <ChartPanel title="Lead source" note="Lead counts by recorded source for the selected creation period">
+          {loading ? <div className="chart-empty" role="status">Loading lead analytics…</div> : error ? <EmptyChart message="Lead analytics are unavailable." /> : <DistributionChart data={leads.bySource} label="Lead counts by source" color="#12a987" emptyMessage="No lead sources to show for this date range." />}
+        </ChartPanel>
+
+        <ChartPanel title="Lead conversion" note="A current-status cohort metric, not a historical stage-transition rate">
+          {loading ? <div className="chart-empty" role="status">Loading conversion metric…</div> : error ? <EmptyChart message="Conversion data is unavailable." /> : (
+            <div className="conversion-summary">
+              <strong>{conversionRate == null ? '—' : `${(conversionRate * 100).toFixed(1)}%`}</strong>
+              <p>{formatNumber(leads.conversion.numerator)} converted out of {formatNumber(leads.conversion.denominator)} leads created in the selected period.</p>
+              <span>{leads.conversion.denominator === 0 ? 'No leads in the selected period; rate is not available.' : 'Conversion = leads currently marked converted ÷ all leads created in period.'}</span>
             </div>
           )}
         </ChartPanel>
 
-        <ChartPanel title="Company mix" note="Industry across the latest 100 companies">
-          {loading ? <div className="chart-empty">Loading company data…</div> : error ? <EmptyChart message="Company data is unavailable." /> : companyIndustries.length === 0 ? <EmptyChart message="No companies yet. Add an account to see your mix." /> : (
-            <div className="bar-chart-wrap">
-              <ResponsiveContainer width="100%" height="100%">
-                <RechartsBarChart data={companyIndustries} margin={{ top: 8, right: 8, left: -18, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#edf0f6" />
-                  <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: '#7c8499', fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: '#7c8499', fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="value" name="Companies" fill="#5267e8" radius={[6, 6, 0, 0]} maxBarSize={42} />
-                </RechartsBarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+        <ChartPanel title="Campaign summary" note="Current status and entered budget values across all campaigns">
+          {loading ? <div className="chart-empty" role="status">Loading campaign summaries…</div> : error ? <EmptyChart message="Campaign summaries are unavailable." /> : <CampaignSummary campaigns={campaigns} />}
         </ChartPanel>
 
-        <ChartPanel title="Campaign budget" note="Budget by type across the latest 100 campaigns">
-          {loading ? <div className="chart-empty">Loading campaign data…</div> : error ? <EmptyChart message="Campaign data is unavailable." /> : campaignTypes.length === 0 ? <EmptyChart message="No campaigns yet. Add a campaign to see its budget." /> : (
-            <div className="bar-chart-wrap">
-              <ResponsiveContainer width="100%" height="100%">
-                <RechartsBarChart data={campaignTypes} margin={{ top: 8, right: 8, left: 4, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#edf0f6" />
-                  <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: '#7c8499', fontSize: 11 }} />
-                  <YAxis tickLine={false} axisLine={false} tick={{ fill: '#7c8499', fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="budget" name="Budget" fill="#12a987" radius={[6, 6, 0, 0]} maxBarSize={42} />
-                </RechartsBarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+        <ChartPanel title="Recent activity" note={`Latest recorded audit events from ${dashboard?.range.from || range.from} to ${dashboard?.range.to || range.to}`}>
+          {loading ? <div className="chart-empty" role="status">Loading activity…</div> : error ? <EmptyChart message="Recent activity is unavailable." /> : <RecentActivity activity={dashboard.recentActivity} />}
         </ChartPanel>
-
-        <section className="panel quick-links-panel">
-          <div className="panel-heading"><div><h2>Keep things moving</h2><p>Go straight to the work you need.</p></div></div>
-          <div className="quick-links">
-            {[
-              ['companies', 'Add a company', 'Build your account list', Building2],
-              ['contacts', 'Add a contact', 'Grow your relationships', Users],
-              ['leads', 'Review leads', 'Keep your pipeline current', Activity],
-              ['campaigns', 'Plan a campaign', 'Manage your next outreach', Megaphone],
-            ].map(([path, title, detail, Icon]) => (
-              <Link className="quick-link" to={`/${path}`} key={path}>
-                <span className="quick-link-icon"><Icon size={17} /></span>
-                <span><strong>{title}</strong><small>{detail}</small></span>
-                <ArrowRight size={16} className="quick-arrow" />
-              </Link>
-            ))}
-          </div>
-        </section>
       </div>
     </div>
   );

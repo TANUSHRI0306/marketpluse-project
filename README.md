@@ -53,7 +53,7 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 Restart the Vite development server after changing this value. Only the public API base URL belongs in a `VITE_` variable. Never put MongoDB credentials or other secrets in frontend environment files; Vite variables are included in browser code.
 
-The dashboard totals come from the API pagination totals. Dashboard charts summarize records returned on the latest page (up to 100); they are not full-database analytics. If the backend is offline or MongoDB is disconnected, the interface shows loading or error states instead of placeholder metrics. Creating, editing, and deleting records requires a working API and MongoDB connection.
+The dashboard requests full workspace totals and MongoDB-aggregated lead, campaign, and audit summaries from the authenticated analytics API. If the backend is offline or MongoDB is disconnected, it shows an error and retry state instead of placeholder values. A connected database returning no records is called out as an empty workspace.
 
 The backend loads `backend/.env` and attempts one MongoDB connection at startup. With a missing or placeholder URI, it skips the connection and stays available so its health endpoint can report the problem. If Atlas cannot be reached, the API also stays available in a degraded state; database-dependent routes should not be used until the connection succeeds.
 
@@ -84,6 +84,12 @@ All endpoints use the `/api` prefix. The four resources support these operations
 | Campaigns | `/api/campaigns` | `/api/campaigns/:id` |
 
 Authenticated global search is available at `GET /api/search?q=acme&limit=5`. It returns grouped Company, Contact, Lead, and Campaign matches, with at most 5 results per entity by default and 10 maximum. Queries are trimmed, normalized, limited to 100 characters, and searched as literal text terms. Search uses MongoDB text indexes declared on the four resource schemas; make sure those indexes are built in Atlas when automatic index creation is disabled. Text search matches indexed terms rather than arbitrary partial substrings. Selecting a result opens that record's detail page in the frontend.
+
+### Sales intelligence analytics
+
+`GET /api/analytics` requires a Bearer access token. Optional `from` and `to` filters use inclusive UTC calendar dates in `YYYY-MM-DD` format and may span at most 366 days. If omitted, the endpoint uses the latest 30 days. Invalid dates, reversed ranges, unsupported query parameters, and ranges over the limit return `400`; database outages return `503` and unexpected database errors use the generic API error response.
+
+The response includes exact all-time counts for companies, contacts, leads, and campaigns. Lead status and source charts use the current status/source of leads whose `createdAt` falls in the selected range. Conversion is `leads currently marked converted ÷ all leads created in that range`; it is `null` when the denominator is zero. The application does not record lead status transition history, opportunity value, or revenue, so this is not a historical stage conversion or revenue metric. Campaign summaries show current counts by status plus the sum of entered budgets (and active campaign budgets); campaigns without a budget are counted separately, and no currency is stored. Recent activity shows up to eight safe audit event summaries in the selected range. Workspace totals and campaign summaries are current snapshots and do not change with the date filter.
 
 The frontend has direct detail URLs at `/companies/:id`, `/contacts/:id`, `/leads/:id`, and `/campaigns/:id`. Click the record name in a list or a global search result to open it. Detail pages support editing and confirmed deletion through the same authenticated CRUD APIs. Company details also show linked contacts and leads; Contacts and Leads display populated related company/contact summaries. Open a record URL directly or refresh it to load the same record again. Invalid IDs return `400`, missing records return `404`, and API/database errors are displayed in the page.
 
