@@ -1,5 +1,7 @@
 # MarketPulse
 
+GitHub repository: `marketpluse-project`.
+
 MarketPulse is a beginner-friendly JavaScript project starter for a B2B sales and marketing intelligence platform. It has a React/Vite frontend and an Express API. The backend uses Mongoose to connect to MongoDB Atlas.
 
 ## Requirements
