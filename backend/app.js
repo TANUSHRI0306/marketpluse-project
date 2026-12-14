@@ -14,10 +14,20 @@ import notificationRoutes from './src/routes/notifications.js';
 import followUpRoutes from './src/routes/followUps.js';
 import dataTransferRoutes from './src/routes/dataTransfer.js';
 import { getDatabaseStatus } from './src/config/database.js';
+import { getAllowedOrigins } from './src/config/cors.js';
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+  origin(origin, callback) {
+    try {
+      callback(null, !origin || getAllowedOrigins().includes(origin));
+    } catch {
+      callback(null, false);
+    }
+  },
+}));
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);

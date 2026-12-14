@@ -20,6 +20,7 @@ const previousEnvironment = {
   NODE_ENV: process.env.NODE_ENV,
   JWT_SECRET: process.env.JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN,
+  CORS_ORIGINS: process.env.CORS_ORIGINS,
   EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
 };
 
@@ -90,6 +91,7 @@ before(async () => {
   process.env.NODE_ENV = 'test';
   process.env.JWT_SECRET = temporaryJwtSecret;
   process.env.JWT_EXPIRES_IN = '1h';
+  process.env.CORS_ORIGINS = 'https://frontend.example.test';
   process.env.EMAIL_PROVIDER = 'disabled';
 
   mongoServer = await MongoMemoryServer.create({ instance: { dbName: databaseName } });
@@ -492,6 +494,10 @@ test('MarketPulse API integration against an isolated ephemeral MongoDB', async 
 
   await t.test('deletion and health routes reflect integrated database state', async () => {
     assert.equal((await callApi('/health')).status, 200);
+    const allowedOrigin = await callApi('/health', { headers: { Origin: 'https://frontend.example.test' } });
+    assert.equal(allowedOrigin.headers.get('access-control-allow-origin'), 'https://frontend.example.test');
+    const blockedOrigin = await callApi('/health', { headers: { Origin: 'https://untrusted.example.test' } });
+    assert.equal(blockedOrigin.headers.get('access-control-allow-origin'), null);
     assert.equal((await callApi(`/leads/${id(lead)}`, { method: 'DELETE', token: adminToken })).status, 200);
     assert.equal((await callApi(`/contacts/${id(contact)}`, { method: 'DELETE', token: adminToken })).status, 200);
     const importedContact = await Contact.findOne({ email: 'imported@example.test' }).select('_id').lean();

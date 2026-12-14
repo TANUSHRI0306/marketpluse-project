@@ -1,6 +1,5 @@
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
-import app from './app.js';
 import {
   connectToDatabase,
   disconnectFromDatabase,
@@ -11,6 +10,12 @@ dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 const port = Number(process.env.PORT) || 5000;
 
 async function startServer() {
+  const { getJwtConfig } = await import('./src/config/auth.js');
+  const { getAllowedOrigins } = await import('./src/config/cors.js');
+  getJwtConfig();
+  if (process.env.NODE_ENV === 'production') getAllowedOrigins();
+
+  const { default: app } = await import('./app.js');
   try {
     await connectToDatabase();
     console.info('MongoDB connected.');
@@ -18,8 +23,8 @@ async function startServer() {
     console.warn(error.message);
   }
 
-  const server = app.listen(port, () => {
-    console.info(`MarketPulse API is listening on http://localhost:${port}`);
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.info(`MarketPulse API is listening on port ${port}.`);
   });
 
   let isShuttingDown = false;
