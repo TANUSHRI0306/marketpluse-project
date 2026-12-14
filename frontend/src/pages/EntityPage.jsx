@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { getApiError } from '../api/errors.js';
 import apiServices from '../api/services.js';
 import { resourceConfigs } from '../config/resources.js';
@@ -156,7 +156,11 @@ export default function EntityPage() {
                 <tr key={record._id}>
                   {config.columns.map((column) => {
                     const value = column.render(record);
-                    return <td key={column.label}>{column.badge && value ? <span className={`status-badge status-${String(value).replaceAll('_', '-')}`}>{String(value).replaceAll('_', ' ')}</span> : value}</td>;
+                    return <td key={column.label}>{column.badge && value
+                      ? <span className={`status-badge status-${String(value).replaceAll('_', '-')}`}>{String(value).replaceAll('_', ' ')}</span>
+                      : column === config.columns[0]
+                        ? <Link className="record-title-link" to={`/${resource}/${record._id}`}>{value}</Link>
+                        : value}</td>;
                   })}
                   <td className="row-actions">
                     <button className="icon-button" onClick={() => openEdit(record)} aria-label={`Edit ${config.singular}`} title="Edit"><Pencil size={16} /></button>

@@ -9,6 +9,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import EntityPage from './pages/EntityPage.jsx';
+import RecordDetailPage from './pages/RecordDetailPage.jsx';
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
 import AdminUsersPage from './pages/AdminUsersPage.jsx';
 import AdminActivityPage from './pages/AdminActivityPage.jsx';
@@ -28,9 +29,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route element={<AppLayout />}>
               <Route index element={<Dashboard />} />
               <Route path="companies" element={<EntityPage />} />
+              <Route path="companies/:id" element={<RecordDetailPage />} />
               <Route path="contacts" element={<EntityPage />} />
+              <Route path="contacts/:id" element={<RecordDetailPage />} />
               <Route path="leads" element={<EntityPage />} />
+              <Route path="leads/:id" element={<RecordDetailPage />} />
               <Route path="campaigns" element={<EntityPage />} />
+              <Route path="campaigns/:id" element={<RecordDetailPage />} />
               <Route path="settings" element={<AccountSettingsPage />} />
               <Route path="admin/users" element={<RequireAdmin><AdminUsersPage /></RequireAdmin>} />
               <Route path="admin/activity" element={<RequireAdmin><AdminActivityPage /></RequireAdmin>} />

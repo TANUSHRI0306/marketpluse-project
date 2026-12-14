@@ -22,7 +22,7 @@ export default function GlobalSearch() {
   const navigate = useNavigate();
 
   const normalizedQuery = query.trim().replace(/\s+/g, ' ');
-  const items = useMemo(() => GROUPS.flatMap((group) => (results?.[group.key] || []).map((item) => ({ ...item, ...group }))), [results]);
+  const items = useMemo(() => GROUPS.flatMap((group) => (results?.[group.key] || []).map((item) => ({ ...item, ...group, path: `${group.path}/${item.id}` }))), [results]);
 
   useEffect(() => {
     if ([...normalizedQuery].length < 2) {
@@ -134,7 +134,7 @@ export default function GlobalSearch() {
                 role="option"
                 aria-selected={index === activeIndex}
                 className={`global-search-result${index === activeIndex ? ' global-search-result-active' : ''}`}
-                to={group.path}
+                to={`/${group.key}/${item.id}`}
                 onClick={() => { setOpen(false); setQuery(''); setResults(null); }}
               >
                 <span><strong>{item.label}</strong>{item.subtitle && <small>{item.subtitle}</small>}</span>
