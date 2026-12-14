@@ -91,13 +91,32 @@ export function createAdminUserHandlers({
       }
     }
 
+    const previousAuthVersion = target.authVersion || 0;
     const updatedUser = await UserModel.findOneAndUpdate(
-      { _id: target._id, role: previousRole, authVersion: target.authVersion || 0 },
+      { _id: target._id, role: previousRole, authVersion: previousAuthVersion },
       { $set: { role: body.role }, $inc: { authVersion: 1 } },
       { new: true, runValidators: true },
     );
     if (!updatedUser) {
       return response.status(409).json({ success: false, error: { message: 'This user changed while the update was being processed. Refresh and try again.' } });
+    }
+    if (previousRole === 'admin' && body.role === 'user'
+      && await UserModel.countDocuments({ role: 'admin' }) === 0) {
+      // The count before the update is not sufficient when two administrators
+      // demote one another concurrently. Restore this target unless another
+      // concurrent request has already restored an administrator.
+      const restoredUser = await UserModel.findOneAndUpdate(
+        { _id: target._id, role: 'user', authVersion: previousAuthVersion + 1 },
+        { $set: { role: 'admin' }, $inc: { authVersion: 1 } },
+        { new: true, runValidators: true },
+      );
+      if (!restoredUser) {
+        const remainingAdmins = await UserModel.countDocuments({ role: 'admin' });
+        if (remainingAdmins === 0) {
+          return response.status(503).json({ success: false, error: { message: 'Administrator status could not be preserved. Contact support before retrying.' } });
+        }
+      }
+      return response.status(409).json({ success: false, error: { message: 'The last administrator cannot be removed.' } });
     }
     const auditFailure = await audit(response, {
       actorId: request.auth.userId,

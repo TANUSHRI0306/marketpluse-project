@@ -204,7 +204,7 @@ Example JSON request bodies (examples only; no records are created by setup):
 }
 ```
 
-Successful responses use `{ "success": true, "data": ... }`. Errors use `{ "success": false, "error": { "message": ... } }`. Invalid input returns `400`, missing records `404`, duplicate keys or company deletion conflicts `409`, unavailable MongoDB `503`, and unexpected errors `500`. Company deletion is blocked while contacts or leads reference it. Related company/contact summaries are populated in contact and lead responses.
+Successful responses use `{ "success": true, "data": ... }`. Errors use `{ "success": false, "error": { "message": ... } }`. Invalid input returns `400`, missing records `404`, duplicate keys or related-record deletion conflicts `409`, unavailable MongoDB `503`, and unexpected errors `500`. Contact and Lead create/update requests reject company/contact IDs that do not refer to existing records. A Contact cannot be deleted while a Lead references it; Company deletion is blocked while contacts or leads reference it. Related company/contact summaries are populated in contact and lead responses.
 
 ## Authentication
 

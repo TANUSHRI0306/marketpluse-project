@@ -605,3 +605,51 @@ test('admin cannot remove the last administrator or change their own role', asyn
   assert.equal(selfChange.statusCode, 409);
   assert.equal(actor.role, 'admin');
 });
+
+test('concurrent reciprocal administrator demotions cannot leave the workspace without an admin', async () => {
+  const firstAdmin = adminFixture('admin', 'first-admin@example.com');
+  const secondAdmin = adminFixture('admin', 'second-admin@example.com');
+  const users = [firstAdmin, secondAdmin];
+  let initialCountCalls = 0;
+  let releaseInitialCounts;
+  const initialCountsReady = new Promise((resolve) => { releaseInitialCounts = resolve; });
+  const UserModel = {
+    findById(id) {
+      return { select: async () => users.find((user) => String(user._id) === String(id)) || null };
+    },
+    async countDocuments(filter = {}) {
+      if (filter.role !== 'admin') return users.length;
+      if (initialCountCalls < 2) {
+        initialCountCalls += 1;
+        if (initialCountCalls === 2) releaseInitialCounts();
+        await initialCountsReady;
+        return 2;
+      }
+      return users.filter((user) => user.role === 'admin').length;
+    },
+    async findOneAndUpdate(filter, update) {
+      const target = users.find((user) => String(user._id) === String(filter._id));
+      if (!target || target.role !== filter.role || target.authVersion !== filter.authVersion) return null;
+      target.role = update.$set.role;
+      target.authVersion += update.$inc.authVersion;
+      return target;
+    },
+  };
+  const handlers = createAdminUserHandlers({ UserModel, isDatabaseConnected: () => true, audit: async () => null });
+  const demote = (target, actor) => {
+    const response = responseRecorder();
+    return handlers.changeUserRole({
+      params: { id: String(target._id) },
+      body: { role: 'user' },
+      auth: { userId: String(actor._id), role: 'admin' },
+    }, response).then(() => response);
+  };
+
+  const responses = await Promise.all([
+    demote(secondAdmin, firstAdmin),
+    demote(firstAdmin, secondAdmin),
+  ]);
+
+  assert.ok(users.some((user) => user.role === 'admin'));
+  assert.ok(responses.some((response) => response.statusCode === 409));
+});

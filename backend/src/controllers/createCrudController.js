@@ -92,6 +92,7 @@ export default function createCrudController({
   filters = {},
   populate = [],
   beforeDelete,
+  validateReferences,
   auditStatusTransitions = false,
   afterStatusTransition,
   audit = auditOrRespond,
@@ -167,6 +168,10 @@ export default function createCrudController({
       });
     }
     if (!hasDatabase()) return sendDatabaseUnavailable(response);
+    if (validateReferences) {
+      const referenceError = await validateReferences(record.toObject());
+      if (referenceError) return response.status(400).json({ success: false, error: { message: referenceError } });
+    }
 
     await record.save();
     if (populate.length) await record.populate(populate);
@@ -194,6 +199,10 @@ export default function createCrudController({
       return response.status(400).json({ success: false, error: { message: 'Provide at least one supported field to update.' } });
     }
     if (!hasDatabase()) return sendDatabaseUnavailable(response);
+    if (validateReferences) {
+      const referenceError = await validateReferences(updates);
+      if (referenceError) return response.status(400).json({ success: false, error: { message: referenceError } });
+    }
 
     let previousStatus;
     let updateQuery;

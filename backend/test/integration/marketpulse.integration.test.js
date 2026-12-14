@@ -214,6 +214,7 @@ test('MarketPulse API integration against an isolated ephemeral MongoDB', async 
   });
 
   await t.test('Company, Contact, Lead, and Campaign CRUD, relations, filters, and safeguards', async () => {
+    const missingReferenceId = new mongoose.Types.ObjectId().toString();
     assert.equal((await callApi('/companies', { token: adminToken, method: 'POST', body: { industry: 'Technology' } })).status, 400);
     const companyResponse = await callApi('/companies', {
       token: adminToken, method: 'POST',
@@ -244,6 +245,17 @@ test('MarketPulse API integration against an isolated ephemeral MongoDB', async 
     });
     assert.equal(contactResponse.status, 201);
     contact = contactResponse.data.data;
+    const missingCompanyContact = await callApi('/contacts', {
+      token: adminToken, method: 'POST',
+      body: { firstName: 'Orphan', lastName: 'Contact', email: 'orphan@example.test', company: missingReferenceId },
+    });
+    assert.equal(missingCompanyContact.status, 400);
+    assert.equal(await Contact.countDocuments({ email: 'orphan@example.test' }), 0);
+    const missingCompanyUpdate = await callApi(`/contacts/${id(contact)}`, {
+      method: 'PUT', token: adminToken, body: { company: missingReferenceId },
+    });
+    assert.equal(missingCompanyUpdate.status, 400);
+    assert.equal(String((await Contact.findById(id(contact)).lean()).company), id(company));
     assert.equal(contact.company.name, company.name, 'contact response should safely populate the company');
     assert.equal('password' in contact.company, false);
     const contactDetail = await callApi(`/contacts/${id(contact)}`, { token: adminToken });
@@ -258,11 +270,24 @@ test('MarketPulse API integration against an isolated ephemeral MongoDB', async 
     });
     assert.equal(leadResponse.status, 201);
     lead = leadResponse.data.data;
+    const missingContactLead = await callApi('/leads', {
+      token: adminToken, method: 'POST',
+      body: { contact: missingReferenceId, company: id(company), source: 'website' },
+    });
+    assert.equal(missingContactLead.status, 400);
+    const missingCompanyLead = await callApi('/leads', {
+      token: adminToken, method: 'POST',
+      body: { contact: id(contact), company: missingReferenceId, source: 'website' },
+    });
+    assert.equal(missingCompanyLead.status, 400);
+    assert.equal(await Lead.countDocuments({}), 1);
     assert.equal(lead.contact.email, contact.email);
     assert.equal(lead.company.name, company.name);
     assert.equal(lead.assignedTo, null);
     assert.equal((await callApi('/leads?source=unknown', { token: adminToken })).status, 400);
     assert.equal((await callApi('/leads?minScore=70&maxScore=30', { token: adminToken })).status, 400);
+    assert.equal((await callApi(`/contacts/${id(contact)}`, { method: 'DELETE', token: adminToken })).status, 409);
+    assert.ok(await Contact.exists({ _id: id(contact) }));
     const unassigned = await callApi('/leads?unassigned=true&status=new', { token: adminToken });
     assert.equal(unassigned.data.pagination.total, 1);
     assert.equal((await callApi(`/leads/${id(lead)}`, { token: staffToken })).status, 200, 'CRM records use shared workspace visibility');
