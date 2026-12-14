@@ -103,6 +103,7 @@ test('analytics aggregates full totals, a date-bounded lead cohort, campaigns, a
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.body.data.range, { from: '2026-12-01', to: '2026-12-14', days: 14 });
   assert.deepEqual(response.body.data.totals, { companies: 4, contacts: 7, leads: 3, campaigns: 2 });
+  assert.deepEqual(calls.count.map(([modelName]) => modelName).sort(), ['Company', 'Contact', 'Lead']);
   assert.equal(response.body.data.leadAnalytics.created, 3);
   assert.equal(response.body.data.leadAnalytics.conversion.numerator, 1);
   assert.equal(response.body.data.leadAnalytics.conversion.denominator, 3);

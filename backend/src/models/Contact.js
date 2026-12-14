@@ -14,12 +14,13 @@ const contactSchema = new mongoose.Schema(
     },
     jobTitle: { type: String, trim: true },
     phone: { type: String, trim: true },
-    company: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
+    company: { type: mongoose.Schema.Types.ObjectId, ref: 'Company' },
   },
   { timestamps: true },
 );
 
 contactSchema.index({ firstName: 'text', lastName: 'text', email: 'text', jobTitle: 'text' });
+contactSchema.index({ company: 1, createdAt: -1 });
 
 const Contact = mongoose.models.Contact || mongoose.model('Contact', contactSchema);
 

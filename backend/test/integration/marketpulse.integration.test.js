@@ -78,6 +78,13 @@ function id(value) {
   return String(value?._id || value?.id || value);
 }
 
+function stagesIn(queryPlan, stages = []) {
+  if (!queryPlan || typeof queryPlan !== 'object') return stages;
+  if (typeof queryPlan.stage === 'string') stages.push(queryPlan.stage);
+  for (const value of Object.values(queryPlan)) stagesIn(value, stages);
+  return stages;
+}
+
 before(async () => {
   if (mongoose.connection.readyState !== 0) throw new Error('Integration test refused to reuse an existing Mongoose connection.');
   process.env.NODE_ENV = 'test';
@@ -262,6 +269,10 @@ test('MarketPulse API integration against an isolated ephemeral MongoDB', async 
     assert.equal(contactDetail.data.data.company.domain, 'northstar.example');
     const contactList = await callApi(`/contacts?company=${id(company)}`, { token: adminToken });
     assert.equal(contactList.data.pagination.total, 1);
+    const contactPlan = await Contact.find({ company: company._id }).sort({ createdAt: -1 }).limit(100).explain('executionStats');
+    const contactPlanStages = stagesIn(contactPlan.queryPlanner.winningPlan);
+    assert.ok(contactPlanStages.includes('IXSCAN'));
+    assert.equal(contactPlanStages.includes('SORT'), false, 'company-filtered contacts should use index order for pagination');
     assert.equal((await callApi(`/contacts/${id(contact)}`, { method: 'PUT', token: adminToken, body: { phone: '555-0100' } })).status, 200);
 
     const leadResponse = await callApi('/leads', {
@@ -284,6 +295,10 @@ test('MarketPulse API integration against an isolated ephemeral MongoDB', async 
     assert.equal(lead.contact.email, contact.email);
     assert.equal(lead.company.name, company.name);
     assert.equal(lead.assignedTo, null);
+    const leadPlan = await Lead.find({ company: company._id }).sort({ createdAt: -1 }).limit(100).explain('executionStats');
+    const leadPlanStages = stagesIn(leadPlan.queryPlanner.winningPlan);
+    assert.ok(leadPlanStages.includes('IXSCAN'));
+    assert.equal(leadPlanStages.includes('SORT'), false, 'company-filtered leads should use index order for pagination');
     assert.equal((await callApi('/leads?source=unknown', { token: adminToken })).status, 400);
     assert.equal((await callApi('/leads?minScore=70&maxScore=30', { token: adminToken })).status, 400);
     assert.equal((await callApi(`/contacts/${id(contact)}`, { method: 'DELETE', token: adminToken })).status, 409);

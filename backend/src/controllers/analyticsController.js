@@ -120,11 +120,10 @@ export function createAnalyticsHandler({
     }
 
     const dateFilter = { $gte: start, $lt: new Date(end.getTime() + DAY_MS) };
-    const [companies, contacts, leads, campaigns, leadResult, campaignResult, activity] = await Promise.all([
+    const [companies, contacts, leads, leadResult, campaignResult, activity] = await Promise.all([
       CompanyModel.countDocuments({}),
       ContactModel.countDocuments({}),
       LeadModel.countDocuments({}),
-      CampaignModel.countDocuments({}),
       LeadModel.aggregate(leadPipeline(dateFilter)),
       CampaignModel.aggregate(campaignPipeline()),
       AuditLogModel.find({ timestamp: dateFilter })
@@ -139,14 +138,14 @@ export function createAnalyticsHandler({
     const leadSummary = leadStats.summary?.[0] || { total: 0, converted: 0, qualified: 0 };
     const campaignStats = campaignResult[0] || {};
     const campaignSummary = campaignStats.summary?.[0] || { count: 0, budgetTotal: 0, budgetedCount: 0, activeCount: 0, activeBudget: 0 };
-    const totalRecords = companies + contacts + leads + campaigns;
+    const totalRecords = companies + contacts + leads + campaignSummary.count;
 
     return response.json({
       success: true,
       dataState: totalRecords === 0 ? 'empty' : 'available',
       data: {
         range: { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10), days: rangeDays },
-        totals: { companies, contacts, leads, campaigns },
+        totals: { companies, contacts, leads, campaigns: campaignSummary.count },
         leadAnalytics: {
           created: leadSummary.total,
           byStatus: (leadStats.byStatus || []).map(({ _id, count }) => ({ name: _id || 'unspecified', count })),
