@@ -53,7 +53,7 @@ export async function register(request, response) {
     throw error;
   }
 
-  const token = createAccessToken(user._id, jwtConfig);
+  const token = createAccessToken(user._id, jwtConfig, user.authVersion || 0);
   return response.status(201).json({ success: true, data: { user: publicUser(user), token } });
 }
 
@@ -75,7 +75,7 @@ export async function login(request, response) {
   const jwtConfig = getJwtConfig();
   if (mongoose.connection.readyState !== 1) return databaseUnavailable(response);
 
-  const user = await User.findOne({ email }).select('+password');
+  const user = await User.findOne({ email }).select('+password +authVersion');
   const fallbackHash = await dummyPasswordHash;
   const passwordMatches = await comparePassword(password, user?.password || fallbackHash);
   if (!user || !passwordMatches) {
@@ -85,6 +85,6 @@ export async function login(request, response) {
     });
   }
 
-  const token = createAccessToken(user._id, jwtConfig);
+  const token = createAccessToken(user._id, jwtConfig, user.authVersion || 0);
   return response.json({ success: true, data: { user: publicUser(user), token } });
 }

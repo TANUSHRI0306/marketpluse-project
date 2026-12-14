@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { AuthConfigurationError, verifyAccessToken } from '../config/auth.js';
+import User from '../models/User.js';
 
 function unauthorized(response) {
   return response.status(401).json({
@@ -8,25 +9,48 @@ function unauthorized(response) {
   });
 }
 
-export default function authenticate(request, response, next) {
-  const authorization = request.get('authorization') || '';
-  const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
-  if (!match) return unauthorized(response);
+export function createAuthenticate({
+  findUser = (id) => User.findById(id).select('+authVersion'),
+  isDatabaseConnected = () => mongoose.connection.readyState === 1,
+} = {}) {
+  return async function authenticate(request, response, next) {
+    const authorization = request.get('authorization') || '';
+    const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
+    if (!match) return unauthorized(response);
 
-  try {
-    const payload = verifyAccessToken(match[1]);
-    if (typeof payload === 'string' || !mongoose.isObjectIdOrHexString(payload.sub)) {
+    let payload;
+    try {
+      payload = verifyAccessToken(match[1]);
+    } catch (error) {
+      if (error instanceof AuthConfigurationError) {
+        return response.status(503).json({
+          success: false,
+          error: { message: 'Authentication is temporarily unavailable.' },
+        });
+      }
       return unauthorized(response);
     }
-    request.auth = { userId: payload.sub };
-    return next();
-  } catch (error) {
-    if (error instanceof AuthConfigurationError) {
-      return response.status(503).json({
-        success: false,
-        error: { message: 'Authentication is temporarily unavailable.' },
-      });
+
+    if (
+      typeof payload === 'string' ||
+      !mongoose.isObjectIdOrHexString(payload.sub) ||
+      !Number.isInteger(payload.ver)
+    ) return unauthorized(response);
+    if (!isDatabaseConnected()) {
+      return response.status(503).json({ success: false, error: { message: 'Database is unavailable. Please try again later.' } });
     }
-    return unauthorized(response);
-  }
+
+    try {
+      const user = await findUser(payload.sub);
+      if (!user || (user.authVersion || 0) !== payload.ver) return unauthorized(response);
+      request.auth = { userId: payload.sub };
+      return next();
+    } catch {
+      return response.status(503).json({ success: false, error: { message: 'Database is unavailable. Please try again later.' } });
+    }
+  };
 }
+
+const authenticate = createAuthenticate();
+
+export default authenticate;

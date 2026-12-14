@@ -23,6 +23,9 @@ const userSchema = new mongoose.Schema(
         message: 'Password must be no more than 72 bytes.',
       },
     },
+    resetPasswordTokenHash: { type: String, select: false },
+    resetPasswordExpiresAt: { type: Date, select: false },
+    authVersion: { type: Number, default: 0, select: false },
   },
   { timestamps: true },
 );
@@ -32,6 +35,9 @@ userSchema.pre('save', hashPasswordBeforeSave);
 userSchema.set('toJSON', {
   transform(_document, result) {
     delete result.password;
+    delete result.resetPasswordTokenHash;
+    delete result.resetPasswordExpiresAt;
+    delete result.authVersion;
     delete result.__v;
     return result;
   },

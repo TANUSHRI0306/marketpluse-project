@@ -4,7 +4,8 @@ import test from 'node:test';
 import mongoose from 'mongoose';
 import { createAccessToken, verifyAccessToken } from '../src/config/auth.js';
 import { login, register } from '../src/controllers/authController.js';
-import authenticate from '../src/middleware/authenticate.js';
+import { createPasswordResetHandlers, hashResetToken, PASSWORD_RESET_TTL_MS } from '../src/controllers/passwordResetController.js';
+import { createAuthenticate } from '../src/middleware/authenticate.js';
 import User from '../src/models/User.js';
 import { comparePassword, hashPassword, hashPasswordBeforeSave } from '../src/utils/passwords.js';
 
@@ -74,6 +75,7 @@ test('JWT tokens are signed and verified with configured claims', () => {
     const token = createAccessToken(userId);
     const payload = verifyAccessToken(token);
     assert.equal(payload.sub, userId);
+    assert.equal(payload.ver, 0);
     assert.throws(() => verifyAccessToken(`${token}invalid`));
   } finally {
     if (originalSecret === undefined) delete process.env.JWT_SECRET;
@@ -121,17 +123,17 @@ test('login rejects malformed credentials before a database lookup', async () =>
   assert.equal(response.body.success, false);
 });
 
-test('authentication middleware rejects a missing Bearer token', () => {
+test('authentication middleware rejects a missing Bearer token', async () => {
   const response = responseRecorder();
   let nextCalled = false;
 
-  authenticate({ get: () => undefined }, response, () => { nextCalled = true; });
+  await createAuthenticate()({ get: () => undefined }, response, () => { nextCalled = true; });
 
   assert.equal(response.statusCode, 401);
   assert.equal(nextCalled, false);
 });
 
-test('authentication middleware accepts a valid Bearer token', () => {
+test('authentication middleware accepts a valid current-version Bearer token', async () => {
   const originalSecret = process.env.JWT_SECRET;
   const originalExpiry = process.env.JWT_EXPIRES_IN;
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
@@ -144,7 +146,11 @@ test('authentication middleware accepts a valid Bearer token', () => {
     const response = responseRecorder();
     let nextCalled = false;
 
-    authenticate(request, response, () => { nextCalled = true; });
+    const authenticate = createAuthenticate({
+      findUser: async () => ({ authVersion: 0 }),
+      isDatabaseConnected: () => true,
+    });
+    await authenticate(request, response, () => { nextCalled = true; });
 
     assert.equal(nextCalled, true);
     assert.deepEqual(request.auth, { userId });
@@ -154,4 +160,172 @@ test('authentication middleware accepts a valid Bearer token', () => {
     if (originalExpiry === undefined) delete process.env.JWT_EXPIRES_IN;
     else process.env.JWT_EXPIRES_IN = originalExpiry;
   }
+});
+
+test('authentication middleware rejects tokens issued before a password reset', async () => {
+  const originalSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = randomBytes(48).toString('base64url');
+  try {
+    const userId = new mongoose.Types.ObjectId().toString();
+    const token = createAccessToken(userId, undefined, 0);
+    const response = responseRecorder();
+    let nextCalled = false;
+    const authenticate = createAuthenticate({
+      findUser: async () => ({ authVersion: 1 }),
+      isDatabaseConnected: () => true,
+    });
+    await authenticate({ get: () => `Bearer ${token}` }, response, () => { nextCalled = true; });
+    assert.equal(response.statusCode, 401);
+    assert.equal(nextCalled, false);
+  } finally {
+    if (originalSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originalSecret;
+  }
+});
+
+function resetTestHarness({ user = null, emailConfigured = true, deliverySucceeds = true, now = Date.now() } = {}) {
+  const fixedNow = now;
+  let savedEmail;
+  const UserModel = {
+    findOne(query) {
+      return {
+        select: async () => {
+          if ('email' in query) return user?.email === query.email ? user : null;
+          const expiry = query.resetPasswordExpiresAt?.$gt;
+          return user?.resetPasswordTokenHash === query.resetPasswordTokenHash
+            && user?.resetPasswordExpiresAt > expiry ? user : null;
+        },
+      };
+    },
+    async findOneAndUpdate(query, update) {
+      if (!user || String(user._id) !== String(query._id)
+        || user.resetPasswordTokenHash !== query.resetPasswordTokenHash) return null;
+      if (update.$unset) {
+        delete user.resetPasswordTokenHash;
+        delete user.resetPasswordExpiresAt;
+        return user;
+      }
+      if (!(user.resetPasswordExpiresAt > query.resetPasswordExpiresAt.$gt)) return null;
+      Object.assign(user, update.$set);
+      user.authVersion = (user.authVersion || 0) + update.$inc.authVersion;
+      return user;
+    },
+  };
+  const handlers = createPasswordResetHandlers({
+    UserModel,
+    emailConfigured: () => emailConfigured,
+    deliverEmail: async (email, token) => { savedEmail = { email, token }; return deliverySucceeds; },
+    isDatabaseConnected: () => true,
+    now: () => now,
+  });
+  return { ...handlers, getDelivered: () => savedEmail, fixedNow };
+}
+
+test('forgot password returns the same generic response for an unknown email', async () => {
+  const handlers = resetTestHarness();
+  const response = responseRecorder();
+  await handlers.forgotPassword({ body: { email: 'missing@example.com' } }, response);
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body.message, /If an account exists/);
+});
+
+test('forgot password stores only a hash and sends a single-use reset token', async () => {
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    email: 'reset@example.com',
+    authVersion: 0,
+    async save() {},
+  };
+  const handlers = resetTestHarness({ user });
+  const response = responseRecorder();
+  await handlers.forgotPassword({ body: { email: ' RESET@example.com ' } }, response);
+  const delivered = handlers.getDelivered();
+
+  assert.equal(response.statusCode, 200);
+  assert.ok(delivered.token);
+  assert.equal(user.resetPasswordTokenHash, hashResetToken(delivered.token));
+  assert.notEqual(user.resetPasswordTokenHash, delivered.token);
+  assert.equal(user.resetPasswordExpiresAt.getTime(), handlers.fixedNow + PASSWORD_RESET_TTL_MS);
+});
+
+test('failed email delivery removes only the unsent reset token', async () => {
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    email: 'delivery-failure@example.com',
+    async save() {},
+  };
+  const handlers = resetTestHarness({ user, deliverySucceeds: false });
+  const response = responseRecorder();
+  await handlers.forgotPassword({ body: { email: user.email } }, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(user.resetPasswordTokenHash, undefined);
+  assert.equal(user.resetPasswordExpiresAt, undefined);
+});
+
+test('invalid reset tokens and invalid passwords are rejected', async () => {
+  const handlers = resetTestHarness();
+  const response = responseRecorder();
+  await handlers.resetPassword({ body: { token: 'bad', password: 'long-enough-password' } }, response);
+  assert.equal(response.statusCode, 400);
+  assert.match(response.body.error.message, /invalid or has expired/);
+
+  const passwordResponse = responseRecorder();
+  await handlers.resetPassword({ body: { token: randomBytes(32).toString('base64url'), password: 'short' } }, passwordResponse);
+  assert.equal(passwordResponse.statusCode, 400);
+  assert.ok(passwordResponse.body.error.fields.includes('password'));
+});
+
+test('expired reset tokens cannot change the password', async () => {
+  const token = randomBytes(32).toString('base64url');
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    resetPasswordTokenHash: hashResetToken(token),
+    resetPasswordExpiresAt: new Date(Date.now() - 1),
+  };
+  const handlers = resetTestHarness({ user });
+  const response = responseRecorder();
+  await handlers.resetPassword({ body: { token, password: 'new-password-123' } }, response);
+  assert.equal(response.statusCode, 400);
+  assert.match(response.body.error.message, /invalid or has expired/);
+});
+
+test('reset changes the password hash, increments auth version, and rejects token reuse', async () => {
+  const token = randomBytes(32).toString('base64url');
+  const user = {
+    _id: new mongoose.Types.ObjectId(),
+    resetPasswordTokenHash: hashResetToken(token),
+    resetPasswordExpiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+    password: 'old-hash',
+    authVersion: 2,
+  };
+  const handlers = resetTestHarness({ user });
+  const response = responseRecorder();
+  const newPassword = 'new-password-123';
+  await handlers.resetPassword({ body: { token, password: newPassword } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.notEqual(user.password, 'old-hash');
+  assert.equal(await comparePassword(newPassword, user.password), true);
+  assert.equal(user.authVersion, 3);
+  assert.equal(user.resetPasswordTokenHash, null);
+
+  const reusedResponse = responseRecorder();
+  await handlers.resetPassword({ body: { token, password: 'another-password-123' } }, reusedResponse);
+  assert.equal(reusedResponse.statusCode, 400);
+});
+
+test('email-disabled development mode does not look up users or create reset tokens', async () => {
+  let lookups = 0;
+  const user = { email: 'dev@example.com', async save() {} };
+  const UserModel = { findOne() { lookups += 1; throw new Error('Unexpected user lookup'); } };
+  const handlers = createPasswordResetHandlers({
+    UserModel,
+    emailConfigured: () => false,
+    isDatabaseConnected: () => true,
+    createToken: () => { throw new Error('Must not create a reset token'); },
+  });
+  const response = responseRecorder();
+  await handlers.forgotPassword({ body: { email: user.email } }, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(lookups, 0);
 });

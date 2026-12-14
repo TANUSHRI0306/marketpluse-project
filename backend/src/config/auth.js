@@ -31,9 +31,9 @@ export function getJwtConfig() {
   return { secret, expiresIn };
 }
 
-export function createAccessToken(userId, config = getJwtConfig()) {
+export function createAccessToken(userId, config = getJwtConfig(), authVersion = 0) {
   return jwt.sign(
-    { sub: String(userId) },
+    { sub: String(userId), ver: authVersion },
     config.secret,
     {
       algorithm: 'HS256',

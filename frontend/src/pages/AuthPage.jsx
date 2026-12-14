@@ -75,6 +75,7 @@ export default function AuthPage({ mode }) {
           </form>
 
           <p className="auth-switch">{isRegister ? 'Already have an account?' : 'New to MarketPulse?'} <Link to={isRegister ? '/login' : '/register'}>{isRegister ? 'Sign in' : 'Create an account'}</Link></p>
+          {!isRegister && <p className="auth-switch auth-forgot-link"><Link to="/forgot-password">Forgot your password?</Link></p>}
         </div>
       </section>
     </main>

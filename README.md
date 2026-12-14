@@ -134,10 +134,20 @@ The API provides:
 
 - `POST /api/auth/register` with `{ "name": "Your Name", "email": "you@example.com", "password": "at-least-12-characters" }`
 - `POST /api/auth/login` with `{ "email": "you@example.com", "password": "your-password" }`
+- `POST /api/auth/forgot-password` with `{ "email": "you@example.com" }`
+- `POST /api/auth/reset-password` with `{ "token": "token-from-email-link", "password": "a-new-password-with-12-characters" }`
 
 Email addresses are trimmed and stored in lowercase. Passwords must be at least 12 characters and no more than 72 UTF-8 bytes; the API hashes them with bcrypt before saving. Successful registration returns HTTP 201; login returns HTTP 200. Both responses contain a safe user summary and a short-lived JWT, never a password or password hash. Invalid input returns HTTP 400, duplicate email returns HTTP 409, incorrect login returns a generic HTTP 401, unavailable database/auth configuration returns HTTP 503, and repeated attempts may return HTTP 429.
 
-Send the returned token on Companies, Contacts, Leads, and Campaigns requests using `Authorization: Bearer <token>`. The health endpoint and the register/login endpoints remain public. The frontend login and registration pages keep the token in memory only; signing out or refreshing the page clears it, so the user must sign in again. The backend default token lifetime is one hour.
+Send the returned token on Companies, Contacts, Leads, and Campaigns requests using `Authorization: Bearer <token>`. The health endpoint and authentication endpoints remain public. The frontend login and registration pages keep the token in memory only; signing out or refreshing the page clears it, so the user must sign in again. The backend default token lifetime is one hour.
+
+### Password reset email setup
+
+Password reset requests always return a generic response so callers cannot check whether an email belongs to an account. Reset tokens are random, single-use, stored only as SHA-256 hashes, and expire after 15 minutes. A successful password reset increments the account's authentication version, which invalidates existing access tokens; authenticated API requests check that version in MongoDB.
+
+The project can send reset links through the Resend email API without an additional npm dependency. In the local, ignored `backend/.env`, configure `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `RESET_EMAIL_FROM` (a sender verified with the provider), and `APP_BASE_URL` (the frontend origin). Keep the API key only in `backend/.env`; never put it in a `VITE_` variable. Use HTTPS for a non-local `APP_BASE_URL`. Restart the backend after changing these settings.
+
+With `EMAIL_PROVIDER=disabled` or incomplete email settings, the forgot-password endpoint still returns its generic response but does not create or reveal a reset token and sends no email. This is the safe default for local development; password reset delivery cannot be completed until a provider is configured. Automated tests use an in-process test mailer and do not send real email. The API does not log reset links or tokens. Provider delivery failures also keep the public response generic and clear the unused token.
 
 Keep `JWT_SECRET` only in `backend/.env`. The sample secret in `backend/.env.example` is intentionally invalid and must be replaced locally. Use HTTPS in deployed environments. The login and registration rate limits currently use an in-process store; multi-instance deployments should use a shared rate-limit store.
 
