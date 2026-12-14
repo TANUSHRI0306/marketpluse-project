@@ -8,6 +8,7 @@ import RecordForm from '../components/RecordForm.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import adminApi from '../api/admin.js';
 import leadsApi from '../api/leads.js';
+import LeadActivityTimeline from '../components/LeadActivityTimeline.jsx';
 
 function recordTitle(resource, record) {
   if (resource === 'contacts') return `${record.firstName} ${record.lastName}`.trim();
@@ -76,6 +77,8 @@ export default function RecordDetailPage() {
   const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [assignmentSaving, setAssignmentSaving] = useState(false);
   const [assignmentError, setAssignmentError] = useState('');
+  const [prioritySaving, setPrioritySaving] = useState(false);
+  const [priorityError, setPriorityError] = useState('');
 
   const loadRecord = useCallback(async () => {
     setLoading(true);
@@ -164,6 +167,20 @@ export default function RecordDetailPage() {
     }
   };
 
+  const updatePriority = async (priority) => {
+    setPrioritySaving(true);
+    setPriorityError('');
+    try {
+      const result = await leadsApi.setPriority(id, priority);
+      setRecord(result.data);
+      setNotice('Lead priority updated.');
+    } catch (requestError) {
+      setPriorityError(getApiError(requestError).message);
+    } finally {
+      setPrioritySaving(false);
+    }
+  };
+
   const deleteRecord = async () => {
     if (!window.confirm(`Delete this ${config.singular.toLowerCase()}? This action cannot be undone.`)) return;
     setDeleting(true);
@@ -216,8 +233,13 @@ export default function RecordDetailPage() {
           </div>)}
           <div className="detail-field"><span>Created</span><strong>{record.createdAt ? new Date(record.createdAt).toLocaleString() : '—'}</strong></div>
           <div className="detail-field"><span>Last updated</span><strong>{record.updatedAt ? new Date(record.updatedAt).toLocaleString() : '—'}</strong></div>
+          {resource === 'leads' && <div className="detail-field"><label htmlFor="lead-priority">Priority</label><select id="lead-priority" className="lead-priority-select" value={record.priority || 'normal'} onChange={(event) => updatePriority(event.target.value)} disabled={prioritySaving}>
+            <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option>
+          </select>{prioritySaving && <small role="status">Saving priority…</small>}{priorityError && <small className="activity-inline-error" role="alert">{priorityError}</small>}</div>}
         </div>
       </section>
+
+      {resource === 'leads' && <LeadActivityTimeline leadId={id} user={user} />}
 
       {resource === 'leads' && <section className="panel lead-assignment-panel" aria-labelledby="lead-assignment-heading">
         <div><h2 id="lead-assignment-heading">Lead owner</h2><p>All signed-in workspace members can view leads. Only administrators can assign them.</p></div>

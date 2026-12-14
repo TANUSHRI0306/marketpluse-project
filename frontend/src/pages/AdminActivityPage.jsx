@@ -13,6 +13,9 @@ const ACTIONS = [
   'contact.created', 'contact.updated', 'contact.deleted',
   'lead.created', 'lead.updated', 'lead.deleted',
   'lead.assigned',
+  'lead.priority_changed',
+  'lead.activity_created', 'lead.activity_updated', 'lead.activity_deleted',
+  'lead.follow_up_completed', 'lead.follow_up_reopened',
   'campaign.created', 'campaign.updated', 'campaign.deleted',
 ];
 const ENTITY_TYPES = ['Auth', 'User', 'Company', 'Contact', 'Lead', 'Campaign'];
@@ -38,6 +41,8 @@ function describeMetadata(metadata = {}) {
   }
   if (metadata.previousRole && metadata.newRole) details.push(`Role: ${metadata.previousRole} → ${metadata.newRole}`);
   if (metadata.method) details.push(`Method: ${metadata.method}`);
+  if (metadata.previousPriority && metadata.newPriority) details.push(`Priority: ${metadata.previousPriority} to ${metadata.newPriority}`);
+  if (metadata.activityType) details.push(`Activity: ${metadata.activityType}`);
   return details.join(' · ') || '—';
 }
 

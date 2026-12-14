@@ -15,6 +15,7 @@ import RecordDetailPage from './pages/RecordDetailPage.jsx';
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
 import AdminUsersPage from './pages/AdminUsersPage.jsx';
 import AdminActivityPage from './pages/AdminActivityPage.jsx';
+import FollowUpsPage from './pages/FollowUpsPage.jsx';
 import RequireAdmin from './components/RequireAdmin.jsx';
 import './style.css';
 
@@ -36,6 +37,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="contacts/:id" element={<RecordDetailPage />} />
               <Route path="leads" element={<EntityPage />} />
               <Route path="pipeline" element={<LeadPipelinePage />} />
+              <Route path="follow-ups" element={<FollowUpsPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="leads/:id" element={<RecordDetailPage />} />
               <Route path="campaigns" element={<EntityPage />} />

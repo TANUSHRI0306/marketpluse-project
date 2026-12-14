@@ -18,6 +18,7 @@ import adminRoutes from './src/routes/admin.js';
 import searchRoutes from './src/routes/search.js';
 import analyticsRoutes from './src/routes/analytics.js';
 import notificationRoutes from './src/routes/notifications.js';
+import followUpRoutes from './src/routes/followUps.js';
 
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 
@@ -32,6 +33,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/follow-ups', authenticate, followUpRoutes);
 app.use('/api/companies', authenticate, companyRoutes);
 app.use('/api/contacts', authenticate, contactRoutes);
 app.use('/api/leads', authenticate, leadRoutes);

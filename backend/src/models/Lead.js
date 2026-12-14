@@ -26,6 +26,7 @@ const leadSchema = new mongoose.Schema(
       default: 'new',
       index: true,
     },
+    priority: { type: String, enum: ['low', 'normal', 'high'], default: 'normal' },
     score: { type: Number, min: 0, max: 100 },
     notes: { type: String, trim: true },
   },

@@ -1,4 +1,5 @@
 import Lead from '../models/Lead.js';
+import LeadActivity from '../models/LeadActivity.js';
 import createCrudController from './createCrudController.js';
 import { notifyStatusTransition } from '../services/notifications.js';
 
@@ -17,6 +18,9 @@ const leadController = createCrudController({
   },
   auditStatusTransitions: true,
   afterStatusTransition: notifyStatusTransition,
+  beforeDelete: async (leadId) => (await LeadActivity.exists({ lead: leadId }))
+    ? 'This lead has activities. Delete its activities before deleting the lead.'
+    : null,
   populate: [
     { path: 'contact', select: 'firstName lastName email jobTitle' },
     { path: 'company', select: 'name domain industry status' },

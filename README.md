@@ -70,7 +70,7 @@ MongoDB connection errors are logged as safe guidance without printing the URI. 
 
 ## Initial data models
 
-The Mongoose schemas are in `backend/src/models/`: `Company`, `Contact`, `Lead`, and `Campaign`. They define field validation, timestamps, and the initial query indexes. Importing these model files does not open a MongoDB connection. No records are created automatically.
+The Mongoose schemas are in `backend/src/models/`: `Company`, `Contact`, `Lead`, `Campaign`, and `LeadActivity`. They define field validation, timestamps, and query indexes. Importing these model files does not open a MongoDB connection. No records are created automatically.
 
 ## REST API
 
@@ -108,6 +108,16 @@ Lead list filters include `source`, `status`, `minScore`, `maxScore`, `assignedT
 Lead records have an optional `assignedTo` reference to a User. Existing records remain valid and are treated as unassigned; no data migration is required. All authenticated workspace members continue to view and use the shared CRM lead records, matching the existing CRM access policy. Only administrators can assign, reassign, or unassign a lead through `PATCH /api/leads/:id/assignment` with `{ "assignedTo": "<user-id>" }` or `{ "assignedTo": null }`. General lead create/update fields do not accept assignment, so it cannot be changed through ordinary CRUD requests. The API validates both IDs and rejects nonexistent users. User accounts currently have no active/disabled field, so every existing account is assignable.
 
 Assignment changes create a `lead.assigned` audit entry containing only previous/new assignee IDs (null means unassigned) and send one generic notification to the new assignee, except when the acting administrator assigns the lead to themselves. The previous assignee and other users are not notified. Notification creation is best-effort and deduplicated; an assignment remains saved if notification delivery fails. Audit recording follows the existing security policy: a failure returns `503` after the assignment may have been saved, so refresh before retrying. The lead detail page shows the assignee and exposes controls only to administrators. The lead list and pipeline support assigned-to-me, assigned, and unassigned filters.
+
+### Lead activity and follow-ups
+
+The lead detail page includes a newest-first activity timeline for notes, calls, meetings, emails, and follow-ups. All signed-in users can read activities on shared leads. The authenticated user is recorded as the actor; client-supplied actor or lead IDs are rejected. An activity author or administrator can edit its description/due date, complete or reopen its follow-up, or delete it. Other users can still view the entry. Audit entries record activity type/ID and changed field names, never the activity description. Audit failure returns `503` after a write may have completed; refresh before retrying.
+
+Follow-ups may have an optional ISO date/time due date and completion flag. Only follow-ups can have a due date or be completed. `GET /api/leads/:leadId/activities?page=1&limit=20` lists timeline entries; `POST /api/leads/:leadId/activities` accepts a body such as `{ "type": "follow-up", "description": "Call back about the proposal", "dueDate": "2026-12-18T10:00:00Z" }`. Use `PUT /api/leads/:leadId/activities/:activityId` to edit `description` and/or `dueDate`, `PATCH /api/leads/:leadId/activities/:activityId/completion` with `{ "isCompleted": true }` to complete (or `false` to reopen), and `DELETE` on the activity URL to remove an entry. Activity descriptions are plain text, trimmed, and limited to 2,000 characters.
+
+Leads have priority `low`, `normal`, or `high`; old records without a stored value behave as `normal`. Change priority through authenticated `PATCH /api/leads/:id/priority` with `{ "priority": "high" }`. Priority changes create an audit event containing only the old and new enum values. Leads with activities cannot be deleted until those activities are deleted, to avoid leaving orphaned timeline data.
+
+The authenticated follow-up overview is at `/follow-ups` and `GET /api/follow-ups?scope=upcoming&page=1&limit=20` (also `scope=overdue` or `all`). Optional `completed=true|false`, `from=YYYY-MM-DD`, and `to=YYYY-MM-DD` filters are available; `to` includes the full UTC calendar date. The endpoint returns only follow-ups with due dates and queries indexed fields with pagination. Follow-ups are user-managed records only: the app has no background scheduler and sends no automatic due-date reminders. Users need to open the page or lead timeline to review them.
 
 Example JSON request bodies (examples only; no records are created by setup):
 
@@ -186,7 +196,7 @@ There is no default or hardcoded admin account. To provision the first one, firs
 
 ### Activity audit log
 
-Successful logins, profile updates, password resets/changes, role changes, and Company, Contact, Lead, and Campaign create/update/delete actions create an `AuditLog` entry. Audit metadata contains only allowlisted field names and role/method labels; request bodies, field values, passwords, tokens, and secrets are never copied into logs. Admins can review entries at `GET /api/admin/audit-logs?page=1&limit=20`, with optional `action` and `entityType` filters. The Activity log page is visible only to admins, and the API independently enforces the same authorization.
+Successful logins, profile updates, password resets/changes, role changes, Company, Contact, Lead, and Campaign writes, lead assignments and priority changes, and lead activity/follow-up writes create an `AuditLog` entry. Audit metadata contains only allowlisted field names, enum values, actor/target IDs, and safe labels; activity descriptions, request bodies, passwords, tokens, and secrets are never copied into logs. Admins can review entries at `GET /api/admin/audit-logs?page=1&limit=20`, with optional `action` and `entityType` filters. The Activity log page is visible only to admins, and the API independently enforces the same authorization.
 
 Audit writes are awaited. A login does not return a JWT if its audit entry cannot be stored. For profile, password, role, or CRM changes, the database change may already have completed when audit storage fails; the API returns HTTP 503 instead of reporting success. Refresh or sign in again and check the current state before retrying. These operations are not rolled back automatically, so monitor audit-storage availability when operating the application.
 

@@ -29,6 +29,10 @@ function safeAuditEntry(entry) {
       ...(entry.metadata?.newStatus ? { newStatus: entry.metadata.newStatus } : {}),
       ...(Object.hasOwn(entry.metadata || {}, 'previousAssigneeId') ? { previousAssigneeId: entry.metadata.previousAssigneeId } : {}),
       ...(Object.hasOwn(entry.metadata || {}, 'newAssigneeId') ? { newAssigneeId: entry.metadata.newAssigneeId } : {}),
+      ...(entry.metadata?.previousPriority ? { previousPriority: entry.metadata.previousPriority } : {}),
+      ...(entry.metadata?.newPriority ? { newPriority: entry.metadata.newPriority } : {}),
+      ...(entry.metadata?.activityType ? { activityType: entry.metadata.activityType } : {}),
+      ...(entry.metadata?.activityId ? { activityId: entry.metadata.activityId } : {}),
     },
   };
 }

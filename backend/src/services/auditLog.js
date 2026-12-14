@@ -5,8 +5,11 @@ const SAFE_CHANGED_FIELDS = new Set([
   'firstName', 'lastName', 'email', 'jobTitle', 'phone', 'company', 'contact', 'source',
   'score', 'notes', 'type', 'startDate', 'endDate', 'budget',
   'assignedTo',
+  'priority', 'dueDate', 'description', 'isCompleted',
 ]);
 const LEAD_STATUSES = new Set(['new', 'contacted', 'qualified', 'converted', 'lost']);
+const LEAD_PRIORITIES = new Set(['low', 'normal', 'high']);
+const ACTIVITY_TYPES = new Set(['note', 'call', 'meeting', 'email', 'follow-up']);
 
 export class AuditLogWriteError extends Error {
   constructor() {
@@ -32,6 +35,10 @@ function safeMetadata(metadata = {}) {
       result[field] = metadata[field];
     }
   }
+  if (LEAD_PRIORITIES.has(metadata.previousPriority)) result.previousPriority = metadata.previousPriority;
+  if (LEAD_PRIORITIES.has(metadata.newPriority)) result.newPriority = metadata.newPriority;
+  if (ACTIVITY_TYPES.has(metadata.activityType)) result.activityType = metadata.activityType;
+  if (typeof metadata.activityId === 'string' && /^[a-f\d]{24}$/i.test(metadata.activityId)) result.activityId = metadata.activityId;
   return result;
 }
 

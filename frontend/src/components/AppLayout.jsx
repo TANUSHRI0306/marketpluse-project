@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Building2, Columns3, LayoutDashboard, Megaphone, Settings, ShieldCheck, Users, UserRoundSearch } from 'lucide-react';
+import { Activity, AlarmClock, Building2, Columns3, LayoutDashboard, Megaphone, Settings, ShieldCheck, Users, UserRoundSearch } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import apiClient from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -13,6 +13,7 @@ const navigation = [
   { to: '/contacts', label: 'Contacts', icon: Users },
   { to: '/leads', label: 'Leads', icon: UserRoundSearch },
   { to: '/pipeline', label: 'Lead pipeline', icon: Columns3 },
+  { to: '/follow-ups', label: 'Follow-ups', icon: AlarmClock },
   { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
   { to: '/settings', label: 'Account settings', icon: Settings },
   { to: '/admin/users', label: 'User management', icon: ShieldCheck, adminOnly: true },
@@ -44,13 +45,15 @@ export default function AppLayout() {
     ? 'Account settings'
     : currentPath === 'pipeline'
       ? 'Lead pipeline'
-    : currentPath === 'notifications'
-      ? 'Notifications'
-    : currentPath === 'admin'
-      ? location.pathname.includes('/activity') ? 'Activity log' : 'User management'
-    : currentPath && resourceConfigs[currentPath]
-    ? resourceConfigs[currentPath].label
-    : 'Overview';
+      : currentPath === 'follow-ups'
+        ? 'Follow-ups'
+      : currentPath === 'notifications'
+        ? 'Notifications'
+        : currentPath === 'admin'
+          ? location.pathname.includes('/activity') ? 'Activity log' : 'User management'
+          : currentPath && resourceConfigs[currentPath]
+            ? resourceConfigs[currentPath].label
+            : 'Overview';
   const statusText = databaseStatus === 'connected'
     ? 'Database connected'
     : databaseStatus === 'checking'

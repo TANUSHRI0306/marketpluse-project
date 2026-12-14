@@ -37,6 +37,7 @@ function PipelineCard({ lead, updating, onStatusChange, onDragStart }) {
       <div className="pipeline-card-heading">
         <Link to={`/leads/${lead._id}`} className="pipeline-card-title">{contactTitle}<ArrowRight size={13} aria-hidden="true" /></Link>
         <span className="pipeline-score" aria-label={lead.score == null ? 'No lead score' : `Lead score ${lead.score} out of 100`}>{lead.score == null ? 'No score' : `Score ${lead.score}`}</span>
+        <span className={`lead-priority-badge lead-priority-${lead.priority || 'normal'}`}>Priority {lead.priority || 'normal'}</span>
       </div>
       <div className="pipeline-card-related">
         {lead.company ? <Link to={`/companies/${lead.company._id}`}>{lead.company.name}</Link> : <span>No company linked</span>}
