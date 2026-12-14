@@ -29,6 +29,7 @@ function readableAction(action) {
 function describeMetadata(metadata = {}) {
   const details = [];
   if (metadata.changedFields?.length) details.push(`Changed: ${metadata.changedFields.join(', ')}`);
+  if (metadata.previousStatus && metadata.newStatus) details.push(`Lead status: ${metadata.previousStatus} to ${metadata.newStatus}`);
   if (metadata.previousRole && metadata.newRole) details.push(`Role: ${metadata.previousRole} → ${metadata.newRole}`);
   if (metadata.method) details.push(`Method: ${metadata.method}`);
   return details.join(' · ') || '—';

@@ -27,12 +27,15 @@ const SAFE_CHANGED_FIELDS = [
   'firstName', 'lastName', 'email', 'jobTitle', 'phone', 'company', 'contact', 'source',
   'score', 'notes', 'type', 'startDate', 'endDate', 'budget',
 ];
+const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'converted', 'lost'];
 
 const metadataSchema = new mongoose.Schema({
   changedFields: [{ type: String, enum: SAFE_CHANGED_FIELDS }],
   previousRole: { type: String, enum: ['user', 'admin'] },
   newRole: { type: String, enum: ['user', 'admin'] },
   method: { type: String, enum: ['password'] },
+  previousStatus: { type: String, enum: LEAD_STATUSES },
+  newStatus: { type: String, enum: LEAD_STATUSES },
 }, { _id: false, strict: 'throw' });
 
 const auditLogSchema = new mongoose.Schema({

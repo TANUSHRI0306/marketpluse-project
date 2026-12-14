@@ -5,6 +5,7 @@ const SAFE_CHANGED_FIELDS = new Set([
   'firstName', 'lastName', 'email', 'jobTitle', 'phone', 'company', 'contact', 'source',
   'score', 'notes', 'type', 'startDate', 'endDate', 'budget',
 ]);
+const LEAD_STATUSES = new Set(['new', 'contacted', 'qualified', 'converted', 'lost']);
 
 export class AuditLogWriteError extends Error {
   constructor() {
@@ -23,6 +24,8 @@ function safeMetadata(metadata = {}) {
   if (['user', 'admin'].includes(metadata.previousRole)) result.previousRole = metadata.previousRole;
   if (['user', 'admin'].includes(metadata.newRole)) result.newRole = metadata.newRole;
   if (metadata.method === 'password') result.method = metadata.method;
+  if (LEAD_STATUSES.has(metadata.previousStatus)) result.previousStatus = metadata.previousStatus;
+  if (LEAD_STATUSES.has(metadata.newStatus)) result.newStatus = metadata.newStatus;
   return result;
 }
 

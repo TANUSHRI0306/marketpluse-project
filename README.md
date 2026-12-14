@@ -95,7 +95,13 @@ The frontend has direct detail URLs at `/companies/:id`, `/contacts/:id`, `/lead
 
 Use `GET` on the collection URL to list records and `POST` to create one. Use `GET`, `PUT`, or `DELETE` on the URL ending in `/:id` to retrieve, update, or delete one record. `PUT` accepts one or more supported fields and validates the changed fields.
 
-List endpoints accept `page` (default `1`) and `limit` (default `20`, maximum `100`). Responses include `data` and pagination metadata. Supported filters are company `industry` and `status`; contact `company`; lead `contact`, `company`, `status`, and `source`; campaign `status` and `type`.
+List endpoints accept `page` (default `1`) and `limit` (default `20`, maximum `100`). Responses include `data` and pagination metadata. Supported filters are company `industry` and `status`; contact `company`; lead `contact`, `company`, `status`, `source`, `minScore`, and `maxScore`; campaign `status` and `type`.
+
+### Lead pipeline
+
+The authenticated frontend pipeline is available at `/pipeline`; the existing lead list remains at `/leads`. The board groups leads by the existing statuses `new`, `contacted`, `qualified`, `converted`, and `lost`. Any move between these valid statuses is allowed because the project has no additional transition rules. Drag cards between columns on pointer devices, or use each card's keyboard-operable “Move lead to” select. Status updates use the existing validated `PUT /api/leads/:id` API and audit log. Concurrent status changes are rejected with `409` so a stale update cannot silently overwrite a newer status. If an update response is uncertain, the board reloads from the API.
+
+Lead list filters include `source`, `status`, `minScore`, and `maxScore`; score bounds are inclusive and must be between 0 and 100, with minimum no greater than maximum. The pipeline loads each status in pages and offers “Load more leads” for larger columns. Status changes are logged as safe `previousStatus` and `newStatus` values in audit metadata. The project defines no stricter status transition graph.
 
 Example JSON request bodies (examples only; no records are created by setup):
 

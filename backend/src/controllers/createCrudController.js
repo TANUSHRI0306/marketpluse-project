@@ -32,7 +32,7 @@ function pickFields(body, allowedFields) {
   );
 }
 
-function buildFilters(query, filterFields, Model) {
+export function buildFilters(query, filterFields, Model) {
   const filters = {};
 
   for (const [field, type] of Object.entries(filterFields)) {
@@ -46,6 +46,14 @@ function buildFilters(query, filterFields, Model) {
     if (type === 'enum' && !Model.schema.path(field).enumValues.includes(normalizedValue)) {
       return { error: `Invalid ${field} filter.` };
     }
+    if (type?.kind === 'scoreRange') {
+      const score = Number(normalizedValue);
+      if (!/^\d+(?:\.\d+)?$/.test(normalizedValue) || !Number.isFinite(score) || score < 0 || score > 100) {
+        return { error: `${field} must be a number between 0 and 100.` };
+      }
+      filters[type.field] = { ...(filters[type.field] || {}), [type.operator]: score };
+      continue;
+    }
     if (type === 'objectId') {
       if (!mongoose.isObjectIdOrHexString(normalizedValue)) {
         return { error: `Invalid ${field} filter.` };
@@ -54,6 +62,10 @@ function buildFilters(query, filterFields, Model) {
     } else {
       filters[field] = normalizedValue;
     }
+  }
+
+  if (filters.score?.$gte !== undefined && filters.score?.$lte !== undefined && filters.score.$gte > filters.score.$lte) {
+    return { error: 'minScore must be less than or equal to maxScore.' };
   }
 
   return { filters };
@@ -72,6 +84,7 @@ export default function createCrudController({
   filters = {},
   populate = [],
   beforeDelete,
+  auditStatusTransitions = false,
   audit = auditOrRespond,
   isDatabaseConnected = () => mongoose.connection.readyState === 1,
 }) {
@@ -173,21 +186,43 @@ export default function createCrudController({
     }
     if (!hasDatabase()) return sendDatabaseUnavailable(response);
 
-    const record = await Model.findByIdAndUpdate(request.params.id, updates, {
-      new: true,
-      runValidators: true,
-    })
+    let previousStatus;
+    let updateQuery;
+    if (auditStatusTransitions && Object.hasOwn(updates, 'status')) {
+      const previousRecord = await Model.findById(request.params.id).select('status').lean();
+      if (!previousRecord) {
+        return response.status(404).json({ success: false, error: { message: 'Record not found.' } });
+      }
+      previousStatus = previousRecord.status ?? null;
+      updateQuery = Model.findOneAndUpdate(
+        { _id: request.params.id, status: previousStatus },
+        updates,
+        { new: true, runValidators: true },
+      );
+    } else {
+      updateQuery = Model.findByIdAndUpdate(request.params.id, updates, { new: true, runValidators: true });
+    }
+
+    const record = await updateQuery
       .populate(populate)
       .lean();
     if (!record) {
+      if (auditStatusTransitions && Object.hasOwn(updates, 'status')) {
+        return response.status(409).json({ success: false, error: { message: 'Lead status changed while you were updating it. Refresh the pipeline and try again.' } });
+      }
       return response.status(404).json({ success: false, error: { message: 'Record not found.' } });
     }
+    const statusTransition = auditStatusTransitions
+      && Object.hasOwn(updates, 'status')
+      && previousStatus !== record.status
+      ? { previousStatus, newStatus: record.status }
+      : {};
     const auditFailure = await audit(response, {
       actorId: request.auth.userId,
       action: `${actionPrefix}.updated`,
       entityType,
       targetEntityId: record._id,
-      metadata: { changedFields: Object.keys(updates) },
+      metadata: { changedFields: Object.keys(updates), ...statusTransition },
     });
     if (auditFailure) return auditFailure;
     return response.json({ success: true, data: record });

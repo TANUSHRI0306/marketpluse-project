@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Building2, LayoutDashboard, Megaphone, Settings, ShieldCheck, Users, UserRoundSearch } from 'lucide-react';
+import { Activity, Building2, Columns3, LayoutDashboard, Megaphone, Settings, ShieldCheck, Users, UserRoundSearch } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import apiClient from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -11,6 +11,7 @@ const navigation = [
   { to: '/companies', label: 'Companies', icon: Building2 },
   { to: '/contacts', label: 'Contacts', icon: Users },
   { to: '/leads', label: 'Leads', icon: UserRoundSearch },
+  { to: '/pipeline', label: 'Lead pipeline', icon: Columns3 },
   { to: '/campaigns', label: 'Campaigns', icon: Megaphone },
   { to: '/settings', label: 'Account settings', icon: Settings },
   { to: '/admin/users', label: 'User management', icon: ShieldCheck, adminOnly: true },
@@ -40,6 +41,8 @@ export default function AppLayout() {
   const currentPath = location.pathname.split('/')[1];
   const currentTitle = currentPath === 'settings'
     ? 'Account settings'
+    : currentPath === 'pipeline'
+      ? 'Lead pipeline'
     : currentPath === 'admin'
       ? location.pathname.includes('/activity') ? 'Activity log' : 'User management'
     : currentPath && resourceConfigs[currentPath]

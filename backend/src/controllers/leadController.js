@@ -9,7 +9,10 @@ const leadController = createCrudController({
     company: 'objectId',
     source: 'enum',
     status: 'enum',
+    minScore: { kind: 'scoreRange', field: 'score', operator: '$gte' },
+    maxScore: { kind: 'scoreRange', field: 'score', operator: '$lte' },
   },
+  auditStatusTransitions: true,
   populate: [
     { path: 'contact', select: 'firstName lastName email jobTitle' },
     { path: 'company', select: 'name domain industry status' },

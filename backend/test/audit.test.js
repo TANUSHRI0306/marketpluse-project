@@ -45,6 +45,29 @@ test('audit logger records events with allowlisted metadata only', async () => {
   assert.ok(saved.timestamp instanceof Date);
 });
 
+test('audit logger preserves valid lead status transitions and excludes other values', async () => {
+  let saved;
+  class FakeAuditLog {
+    constructor(value) { this.value = value; }
+    async save() { saved = this.value; }
+  }
+  const logger = createAuditLogger({ AuditLogModel: FakeAuditLog });
+  await logger({
+    actorId: new mongoose.Types.ObjectId(),
+    action: 'lead.updated',
+    entityType: 'Lead',
+    metadata: {
+      previousStatus: 'new',
+      newStatus: 'qualified',
+      rawBody: { notes: 'private details' },
+      token: 'private token',
+    },
+  });
+
+  assert.deepEqual(saved.metadata, { previousStatus: 'new', newStatus: 'qualified' });
+  assert.equal(JSON.stringify(saved).includes('private'), false);
+});
+
 test('audit logger failure is visible to the caller without exposing the original error', async () => {
   class FailingAuditLog {
     async save() { throw new Error('private database details'); }

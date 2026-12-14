@@ -25,6 +25,8 @@ function safeAuditEntry(entry) {
       ...(entry.metadata?.previousRole ? { previousRole: entry.metadata.previousRole } : {}),
       ...(entry.metadata?.newRole ? { newRole: entry.metadata.newRole } : {}),
       ...(entry.metadata?.method ? { method: entry.metadata.method } : {}),
+      ...(entry.metadata?.previousStatus ? { previousStatus: entry.metadata.previousStatus } : {}),
+      ...(entry.metadata?.newStatus ? { newStatus: entry.metadata.newStatus } : {}),
     },
   };
 }

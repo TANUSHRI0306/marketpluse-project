@@ -9,6 +9,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import EntityPage from './pages/EntityPage.jsx';
+import LeadPipelinePage from './pages/LeadPipelinePage.jsx';
 import RecordDetailPage from './pages/RecordDetailPage.jsx';
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
 import AdminUsersPage from './pages/AdminUsersPage.jsx';
@@ -33,6 +34,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="contacts" element={<EntityPage />} />
               <Route path="contacts/:id" element={<RecordDetailPage />} />
               <Route path="leads" element={<EntityPage />} />
+              <Route path="pipeline" element={<LeadPipelinePage />} />
               <Route path="leads/:id" element={<RecordDetailPage />} />
               <Route path="campaigns" element={<EntityPage />} />
               <Route path="campaigns/:id" element={<RecordDetailPage />} />

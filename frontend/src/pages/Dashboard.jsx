@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Building2, Megaphone, RefreshCw, Users } from 'lucide-react';
+import { Activity, ArrowRight, Building2, Megaphone, RefreshCw, Users } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -190,6 +190,25 @@ export default function Dashboard() {
         <ChartPanel title="Recent activity" note={`Latest recorded audit events from ${dashboard?.range.from || range.from} to ${dashboard?.range.to || range.to}`}>
           {loading ? <div className="chart-empty" role="status">Loading activity…</div> : error ? <EmptyChart message="Recent activity is unavailable." /> : <RecentActivity activity={dashboard.recentActivity} />}
         </ChartPanel>
+
+        <section className="panel quick-links-panel">
+          <div className="panel-heading"><div><h2>Keep things moving</h2><p>Go straight to the work you need.</p></div></div>
+          <div className="quick-links">
+            {[
+              ['/companies', 'Companies', 'Manage accounts', Building2],
+              ['/contacts', 'Contacts', 'Manage relationships', Users],
+              ['/leads', 'Lead list', 'Create and edit leads', Activity],
+              ['/pipeline', 'Lead pipeline', 'Move leads through stages', Activity],
+              ['/campaigns', 'Campaigns', 'Manage outreach plans', Megaphone],
+            ].map(([path, title, detail, Icon]) => (
+              <Link className="quick-link" to={path} key={path}>
+                <span className="quick-link-icon"><Icon size={17} /></span>
+                <span><strong>{title}</strong><small>{detail}</small></span>
+                <ArrowRight size={16} className="quick-arrow" />
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
