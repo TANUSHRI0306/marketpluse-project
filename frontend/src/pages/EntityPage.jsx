@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { getApiError } from '../api/errors.js';
 import apiServices from '../api/services.js';
-import { resourceConfigs } from '../config/resources.js';
+import { resolveResource, resourceConfigs } from '../config/resources.js';
 import RecordForm from '../components/RecordForm.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 
@@ -39,11 +39,13 @@ function FilterControl({ filter, value, options, onChange }) {
   );
 }
 
-export default function EntityPage() {
+export default function EntityPage({ resource: routeResource }) {
   const { user } = useAuth();
-  const { resource } = useParams();
-  const config = resourceConfigs[resource];
-  const service = apiServices[resource];
+  const params = useParams();
+  const location = useLocation();
+  const resource = resolveResource(routeResource, params.resource, location.pathname);
+  const config = resource ? resourceConfigs[resource] : null;
+  const service = resource ? apiServices[resource] : null;
   const [records, setRecords] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
   const [page, setPage] = useState(1);
@@ -52,7 +54,7 @@ export default function EntityPage() {
   const [optionsError, setOptionsError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(() => location.state?.notice || '');
   const [reloadKey, setReloadKey] = useState(0);
   const [editing, setEditing] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -67,6 +69,11 @@ export default function EntityPage() {
   })), [filters, user?.id]);
 
   useEffect(() => {
+    if (!service) {
+      setLoading(false);
+      setError('This workspace section could not be found.');
+      return undefined;
+    }
     let active = true;
     setLoading(true);
     setError('');
@@ -87,7 +94,7 @@ export default function EntityPage() {
 
   useEffect(() => {
     let active = true;
-    const resources = config.optionResources || [];
+    const resources = config?.optionResources || [];
     setOptionsError('');
     if (!resources.length) return () => { active = false; };
 
@@ -96,6 +103,14 @@ export default function EntityPage() {
       .catch((requestError) => { if (active) setOptionsError(getApiError(requestError).message); });
     return () => { active = false; };
   }, [config]);
+
+  if (!config || !service) {
+    return (
+      <div className="page-stack">
+        <div className="notice notice-error" role="alert">This workspace section could not be found.</div>
+      </div>
+    );
+  }
 
   const updateFilter = (name, value) => {
     setPage(1);

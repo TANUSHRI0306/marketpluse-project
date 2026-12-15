@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Pencil, RefreshCw, Trash2 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getApiError } from '../api/errors.js';
 import apiServices from '../api/services.js';
-import { resourceConfigs } from '../config/resources.js';
+import { resolveResource, resourceConfigs } from '../config/resources.js';
 import RecordForm from '../components/RecordForm.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import adminApi from '../api/admin.js';
@@ -52,11 +52,14 @@ function RelatedRecords({ title, resource, records, emptyMessage }) {
   );
 }
 
-export default function RecordDetailPage() {
+export default function RecordDetailPage({ resource: routeResource }) {
   const { user } = useAuth();
-  const { resource, id } = useParams();
-  const config = resourceConfigs[resource];
-  const service = apiServices[resource];
+  const params = useParams();
+  const location = useLocation();
+  const resource = resolveResource(routeResource, params.resource, location.pathname);
+  const id = params.id;
+  const config = resource ? resourceConfigs[resource] : null;
+  const service = resource ? apiServices[resource] : null;
   const navigate = useNavigate();
   const [record, setRecord] = useState(null);
   const [relatedContacts, setRelatedContacts] = useState([]);
@@ -81,6 +84,11 @@ export default function RecordDetailPage() {
   const [priorityError, setPriorityError] = useState('');
 
   const loadRecord = useCallback(async () => {
+    if (!service || !resource) {
+      setLoading(false);
+      setError('This record section could not be found.');
+      return;
+    }
     setLoading(true);
     setError('');
     setErrorStatus(0);
@@ -196,6 +204,17 @@ export default function RecordDetailPage() {
     }
   };
 
+  if (!config || !service) {
+    return (
+      <div className="page-stack">
+        <Link className="detail-back-link" to="/"><ArrowLeft size={15} /> Back to dashboard</Link>
+        <section className="panel detail-state detail-error" role="alert">
+          <h1>Record section not found</h1>
+          <p>This record address is not valid.</p>
+        </section>
+      </div>
+    );
+  }
   if (loading) return <div className="panel detail-state" role="status">Loading {config.singular.toLowerCase()}…</div>;
   if (!record) return (
     <div className="page-stack">

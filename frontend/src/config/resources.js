@@ -116,3 +116,8 @@ export const resourceConfigs = {
     ],
   },
 };
+
+export function resolveResource(routeResource, paramResource, pathname = '') {
+  const candidate = routeResource || paramResource || pathname.split('/').filter(Boolean)[0] || '';
+  return Object.hasOwn(resourceConfigs, candidate) ? candidate : null;
+}

@@ -34,18 +34,18 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route element={<RequireAuth />}>
               <Route element={<AppLayout />}>
                 <Route index element={<Dashboard />} />
-                <Route path="companies" element={<EntityPage />} />
-                <Route path="companies/:id" element={<RecordDetailPage />} />
-                <Route path="contacts" element={<EntityPage />} />
-                <Route path="contacts/:id" element={<RecordDetailPage />} />
-                <Route path="leads" element={<EntityPage />} />
+                <Route path="companies" element={<EntityPage key="companies" resource="companies" />} />
+                <Route path="companies/:id" element={<RecordDetailPage key="companies-detail" resource="companies" />} />
+                <Route path="contacts" element={<EntityPage key="contacts" resource="contacts" />} />
+                <Route path="contacts/:id" element={<RecordDetailPage key="contacts-detail" resource="contacts" />} />
+                <Route path="leads" element={<EntityPage key="leads" resource="leads" />} />
                 <Route path="pipeline" element={<LeadPipelinePage />} />
                 <Route path="follow-ups" element={<FollowUpsPage />} />
                 <Route path="data-transfer" element={<DataTransferPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
-                <Route path="leads/:id" element={<RecordDetailPage />} />
-                <Route path="campaigns" element={<EntityPage />} />
-                <Route path="campaigns/:id" element={<RecordDetailPage />} />
+                <Route path="leads/:id" element={<RecordDetailPage key="leads-detail" resource="leads" />} />
+                <Route path="campaigns" element={<EntityPage key="campaigns" resource="campaigns" />} />
+                <Route path="campaigns/:id" element={<RecordDetailPage key="campaigns-detail" resource="campaigns" />} />
                 <Route path="settings" element={<AccountSettingsPage />} />
                 <Route path="admin/users" element={<RequireAdmin><AdminUsersPage /></RequireAdmin>} />
                 <Route path="admin/activity" element={<RequireAdmin><AdminActivityPage /></RequireAdmin>} />
