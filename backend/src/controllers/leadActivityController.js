@@ -220,7 +220,7 @@ export function createLeadActivityHandlers({
     const updated = await ActivityModel.findOneAndUpdate(
       { _id: activity._id, lead: leadId, isCompleted: activity.isCompleted },
       { $set: { isCompleted: body.isCompleted } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).populate({ path: 'actor', select: 'name' });
     if (!updated) {
       const latest = await ActivityModel.findOne({ _id: activity._id, lead: leadId });

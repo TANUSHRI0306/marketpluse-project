@@ -53,7 +53,7 @@ export function createLeadAssignmentHandler({
     const record = await LeadModel.findOneAndUpdate(
       { _id: id, assignedTo: current.assignedTo || null },
       { $set: { assignedTo: normalizedNextId } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).populate(populate).lean();
     if (!record) {
       return response.status(409).json({ success: false, error: { message: 'Lead assignment changed while you were updating it. Refresh and try again.' } });

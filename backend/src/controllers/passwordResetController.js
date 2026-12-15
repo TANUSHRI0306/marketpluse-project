@@ -102,7 +102,7 @@ export function createPasswordResetHandlers({
         },
         $inc: { authVersion: 1 },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
 
     if (!updatedUser) return badRequest(response, 'This password reset link is invalid or has expired. Request a new link.');

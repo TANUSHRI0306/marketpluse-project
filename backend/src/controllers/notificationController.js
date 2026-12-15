@@ -78,7 +78,7 @@ export function createNotificationHandlers({
     const notification = await NotificationModel.findOneAndUpdate(
       { _id: request.params.id, recipient: request.auth.userId },
       { $set: { isRead: true, readAt: now() } },
-      { new: true },
+      { returnDocument: 'after' },
     ).select('_id type title message entityType entityId isRead readAt createdAt').lean();
     if (!notification) return response.status(404).json({ success: false, error: { message: 'Notification not found.' } });
     return response.json({ success: true, data: safeNotification(notification) });

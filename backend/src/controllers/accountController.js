@@ -104,7 +104,7 @@ export function createAccountHandlers({
     const updatedUser = await UserModel.findOneAndUpdate(
       { _id: user._id, authVersion: currentVersion },
       { $set: { password: passwordHash }, $inc: { authVersion: 1 } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     if (!updatedUser) {
       return response.status(401).json({ success: false, error: { message: 'Your session changed. Sign in again and retry.' } });

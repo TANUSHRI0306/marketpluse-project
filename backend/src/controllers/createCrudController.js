@@ -216,10 +216,10 @@ export default function createCrudController({
       updateQuery = Model.findOneAndUpdate(
         { _id: request.params.id, status: previousStatus },
         updates,
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       );
     } else {
-      updateQuery = Model.findByIdAndUpdate(request.params.id, updates, { new: true, runValidators: true });
+      updateQuery = Model.findByIdAndUpdate(request.params.id, updates, { returnDocument: 'after', runValidators: true });
     }
 
     const record = await updateQuery

@@ -95,7 +95,7 @@ export function createAdminUserHandlers({
     const updatedUser = await UserModel.findOneAndUpdate(
       { _id: target._id, role: previousRole, authVersion: previousAuthVersion },
       { $set: { role: body.role }, $inc: { authVersion: 1 } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     if (!updatedUser) {
       return response.status(409).json({ success: false, error: { message: 'This user changed while the update was being processed. Refresh and try again.' } });
@@ -108,7 +108,7 @@ export function createAdminUserHandlers({
       const restoredUser = await UserModel.findOneAndUpdate(
         { _id: target._id, role: 'user', authVersion: previousAuthVersion + 1 },
         { $set: { role: 'admin' }, $inc: { authVersion: 1 } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       );
       if (!restoredUser) {
         const remainingAdmins = await UserModel.countDocuments({ role: 'admin' });

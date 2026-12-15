@@ -38,7 +38,7 @@ export function createLeadPriorityHandler({
     } else {
       filter.priority = current.priority;
     }
-    const lead = await LeadModel.findOneAndUpdate(filter, { $set: { priority: body.priority } }, { new: true, runValidators: true })
+    const lead = await LeadModel.findOneAndUpdate(filter, { $set: { priority: body.priority } }, { returnDocument: 'after', runValidators: true })
       .populate(populate)
       .lean();
     if (!lead) return response.status(409).json({ success: false, error: { message: 'Lead priority changed while you were updating it. Refresh and try again.' } });
