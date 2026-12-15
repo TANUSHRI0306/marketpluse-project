@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 let connectionAttempt;
 
-function validateMongoUri(uri) {
+export function validateMongoUri(uri) {
   if (!uri?.trim()) {
     throw new Error('MONGODB_URI is missing. Set it in backend/.env.');
   }
@@ -17,6 +17,16 @@ function validateMongoUri(uri) {
   }
 
   return normalizedUri;
+}
+
+export function sanitizeMongoConnectionError(error) {
+  if (error?.name === 'MongoServerError' && error.code === 18) {
+    return new Error('MongoDB authentication failed. Check the Atlas database user and URI encoding.');
+  }
+  if (error?.name === 'MongooseServerSelectionError') {
+    return new Error('MongoDB could not be reached. Check Atlas Network Access and cluster availability.');
+  }
+  return new Error('MongoDB connection failed. Check the Atlas database user and connection URI.');
 }
 
 export function getDatabaseStatus() {
@@ -38,15 +48,7 @@ export function connectToDatabase(uri = process.env.MONGODB_URI) {
   const validatedUri = validateMongoUri(uri);
   connectionAttempt = mongoose
     .connect(validatedUri, { serverSelectionTimeoutMS: 5000 })
-    .catch((error) => {
-      if (error.name === 'MongoServerError' && error.code === 18) {
-        throw new Error('MongoDB authentication failed. Check the Atlas database user and URI encoding.');
-      }
-      if (error.name === 'MongooseServerSelectionError') {
-        throw new Error('MongoDB could not be reached. Check Atlas Network Access and cluster availability.');
-      }
-      throw new Error('MongoDB connection failed. Check the Atlas database user and connection URI.');
-    });
+    .catch((error) => { throw sanitizeMongoConnectionError(error); });
 
   return connectionAttempt;
 }
