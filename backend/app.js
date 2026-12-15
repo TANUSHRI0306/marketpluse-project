@@ -13,7 +13,7 @@ import analyticsRoutes from './src/routes/analytics.js';
 import notificationRoutes from './src/routes/notifications.js';
 import followUpRoutes from './src/routes/followUps.js';
 import dataTransferRoutes from './src/routes/dataTransfer.js';
-import { getDatabaseStatus } from './src/config/database.js';
+import { connectToDatabase, getDatabaseStatus } from './src/config/database.js';
 import { getAllowedOrigins } from './src/config/cors.js';
 
 const app = express();
@@ -29,6 +29,16 @@ app.use(cors({
 }));
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 app.use(express.json());
+app.use(async (_request, _response, next) => {
+  if (process.env.MONGODB_URI && getDatabaseStatus() === 'disconnected') {
+    try {
+      await connectToDatabase();
+    } catch {
+      // Allow /api/health and DB-guarded routes to respond with 503 cleanly.
+    }
+  }
+  next();
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);

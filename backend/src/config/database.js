@@ -48,7 +48,10 @@ export function connectToDatabase(uri = process.env.MONGODB_URI) {
   const validatedUri = validateMongoUri(uri);
   connectionAttempt = mongoose
     .connect(validatedUri, { serverSelectionTimeoutMS: 5000 })
-    .catch((error) => { throw sanitizeMongoConnectionError(error); });
+    .catch((error) => {
+      connectionAttempt = undefined;
+      throw sanitizeMongoConnectionError(error);
+    });
 
   return connectionAttempt;
 }
